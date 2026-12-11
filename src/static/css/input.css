@@ -40,13 +40,54 @@
   @apply grid grid-cols-2 xs:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4;
 }
 
-/* Home page: a media type collapsed to a single horizontally scrolling row */
-.media-grid.media-row {
-  @apply flex overflow-x-auto snap-x snap-mandatory pb-2;
-  scrollbar-width: thin;
+/* Home page: a media type collapsed to one scrolling row (see static/js/homeRows.js).
+   Same column width as the full grid, so cards never change size when toggling. */
+.home-type.is-row .media-grid {
+  position: relative;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-auto-columns: calc((100% - (var(--row-cols, 2) - 1) * var(--spacing) * 4) / var(--row-cols, 2));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
-.media-grid.media-row > * {
-  @apply shrink-0 w-[42%] xs:w-[180px] snap-start;
+.home-type.is-row .media-grid::-webkit-scrollbar {
+  display: none;
+}
+.home-type.is-row .media-grid > * {
+  scroll-snap-align: start;
+}
+.home-type.is-row .media-grid.is-dragging {
+  scroll-snap-type: none;
+  cursor: grabbing;
+  user-select: none;
+}
+@media (pointer: fine) {
+  .home-type.is-row .media-grid {
+    cursor: grab;
+  }
+}
+.home-type .row-arrows,
+.home-type .swipe-hint,
+.home-type.is-row .icon-collapse {
+  display: none;
+}
+.home-type.is-row .icon-expand {
+  display: block;
+}
+.home-type .icon-expand {
+  display: none;
+}
+@media (width >= 40rem) {
+  .home-type.is-row .row-arrows {
+    display: flex;
+  }
+}
+@media (width < 40rem) {
+  .home-type.is-row .swipe-hint {
+    display: inline;
+  }
 }
 
 /* https://tailwindcss.com/docs/upgrade-guide#hover-styles-on-mobile */

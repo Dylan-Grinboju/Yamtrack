@@ -35,46 +35,42 @@
   {% if section.media_types %}
     <div class="space-y-8">
       {% for media_type, media_list in section.media_types.items %}
-        <div class="space-y-4"
-             x-data="{
-                       key: 'yamtrack.homeRow.{{ section.id }}.{{ media_type }}',
-                       row: false,
-                       init() { this.row = localStorage.getItem(this.key) === '1'; },
-                       toggle() {
-                         this.row = !this.row;
-                         localStorage.setItem(this.key, this.row ? '1' : '0');
-                         this.$refs.grid.classList.toggle('media-row', this.row);
-                       },
-                       slide(direction) { this.$refs.grid.scrollBy({ left: direction * this.$refs.grid.clientWidth * 0.8, behavior: 'smooth' }); },
-                     }">
+        <div class="space-y-4 home-type"
+             x-data="yamtrackHomeRow('yamtrack.homeRow.{{ section.id }}.{{ media_type }}')">
+          {# Apply the saved one-row state before first paint so the grid never flashes #}
+          <script>yamtrackApplyRow(document.currentScript.parentElement, "yamtrack.homeRow.{{ section.id }}.{{ media_type }}");</script>
           <div class="mb-4 flex items-center gap-2">
             <button type="button"
                     @click="toggle()"
                     :aria-expanded="(!row).toString()"
-                    :title="row ? 'Show as grid' : 'Collapse to one row'"
-                    class="group flex flex-1 min-w-0 items-center gap-2 rounded-md px-2 py-1 -mx-2 text-left hover:bg-white/5 transition-colors cursor-pointer">
+                    class="flex flex-1 min-w-0 items-center gap-2 text-left cursor-pointer">
               <h3 class="text-lg font-semibold text-white">{{ media_type|media_type_readable_plural }}</h3>
               <span class="text-sm text-gray-400">{{ media_list.total }}</span>
-              <span x-cloak x-show="row" class="text-xs text-gray-500 sm:hidden">swipe →</span>
-              <span class="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#39404b] text-gray-300 group-hover:text-white transition-transform duration-200"
-                    :class="row && '-rotate-90'">
-                {% include "app/icons/chevron-down.svg" with classes="w-4 h-4" %}
-              </span>
+              <span class="swipe-hint text-xs text-gray-500">swipe →</span>
             </button>
-            <div x-cloak x-show="row" class="hidden sm:flex items-center gap-1">
+            <div class="row-arrows items-center gap-1" x-show="overflowing">
               <button type="button"
                       @click="slide(-1)"
+                      :disabled="atStart"
                       title="Scroll left"
-                      class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white cursor-pointer">
+                      class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white disabled:opacity-30 disabled:cursor-default cursor-pointer">
                 {% include "app/icons/chevron-left.svg" with classes="w-4 h-4" %}
               </button>
               <button type="button"
                       @click="slide(1)"
+                      :disabled="atEnd"
                       title="Scroll right"
-                      class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white cursor-pointer">
+                      class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white disabled:opacity-30 disabled:cursor-default cursor-pointer">
                 {% include "app/icons/chevron-right.svg" with classes="w-4 h-4" %}
               </button>
             </div>
+            <button type="button"
+                    @click="toggle()"
+                    :title="row ? 'Show all as a grid' : 'Collapse to one row'"
+                    class="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white cursor-pointer">
+              <span class="icon-collapse">{% include "app/icons/chevron-up.svg" with classes="w-4 h-4" %}</span>
+              <span class="icon-expand">{% include "app/icons/chevron-down.svg" with classes="w-4 h-4" %}</span>
+            </button>
           </div>
 
           <div id="media-grid-{{ section.id }}-{{ media_type }}"
@@ -82,12 +78,6 @@
                class="media-grid">
             {% include "app/components/home_grid.html" with media_list=media_list home_status=section.key %}
           </div>
-          {# Apply the saved one-row state before first paint so the grid never flashes #}
-          <script>
-            if (localStorage.getItem("yamtrack.homeRow.{{ section.id }}.{{ media_type }}") === "1") {
-              document.getElementById("media-grid-{{ section.id }}-{{ media_type }}").classList.add("media-row");
-            }
-          </script>
 
           {% if media_list.total > items_limit %}
             <div class="mt-5 flex justify-center">
