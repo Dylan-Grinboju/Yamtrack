@@ -40,7 +40,11 @@
                        key: 'yamtrack.homeRow.{{ section.id }}.{{ media_type }}',
                        row: false,
                        init() { this.row = localStorage.getItem(this.key) === '1'; },
-                       toggle() { this.row = !this.row; localStorage.setItem(this.key, this.row ? '1' : '0'); },
+                       toggle() {
+                         this.row = !this.row;
+                         localStorage.setItem(this.key, this.row ? '1' : '0');
+                         this.$refs.grid.classList.toggle('media-row', this.row);
+                       },
                        slide(direction) { this.$refs.grid.scrollBy({ left: direction * this.$refs.grid.clientWidth * 0.8, behavior: 'smooth' }); },
                      }">
           <div class="mb-4 flex items-center gap-2">
@@ -75,10 +79,15 @@
 
           <div id="media-grid-{{ section.id }}-{{ media_type }}"
                x-ref="grid"
-               class="media-grid"
-               :class="row && 'media-row'">
+               class="media-grid">
             {% include "app/components/home_grid.html" with media_list=media_list home_status=section.key %}
           </div>
+          {# Apply the saved one-row state before first paint so the grid never flashes #}
+          <script>
+            if (localStorage.getItem("yamtrack.homeRow.{{ section.id }}.{{ media_type }}") === "1") {
+              document.getElementById("media-grid-{{ section.id }}-{{ media_type }}").classList.add("media-row");
+            }
+          </script>
 
           {% if media_list.total > items_limit %}
             <div class="mt-5 flex justify-center">
