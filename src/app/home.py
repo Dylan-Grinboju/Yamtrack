@@ -1,6 +1,30 @@
+from django.conf import settings
 from django.utils.text import slugify
 
 from app.models import BasicMedia, MediaTypes, Status
+
+
+def get_spotlight(media_types):
+    """Feature a season when possible, using artwork already in the user's library."""
+    seasons = media_types.get(MediaTypes.SEASON.value, {}).get("items", [])
+    if seasons:
+        season = seasons[0]
+        # Only use stills from episodes the user has actually tracked.
+        still = next(
+            (
+                episode.item.image
+                for episode in reversed(season.episodes.all())
+                if episode.item.image and episode.item.image != settings.IMG_NONE
+            ),
+            season.item.image,
+        )
+        return season, still
+
+    for media_list in media_types.values():
+        if media_list["items"]:
+            media = media_list["items"][0]
+            return media, media.item.image
+    return None, None
 
 
 def build_home_section(key, media_types):

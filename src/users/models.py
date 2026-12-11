@@ -8,6 +8,7 @@ from django_celery_results.models import TaskResult
 
 from app.models import Item, MediaTypes, Status
 from users import helpers
+from users.themes import theme_choices
 
 EXCLUDED_SEARCH_TYPES = [MediaTypes.SEASON.value, MediaTypes.EPISODE.value]
 
@@ -125,6 +126,9 @@ class User(AbstractUser):
     """Custom user model."""
 
     is_demo = models.BooleanField(default=False)
+    theme = models.CharField(
+        max_length=40, choices=theme_choices, default="matte-black"
+    )
 
     profile_private = models.BooleanField(
         default=True, help_text="Toggle profile visibility to anonymous users"

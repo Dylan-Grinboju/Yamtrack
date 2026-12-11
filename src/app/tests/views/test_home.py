@@ -219,6 +219,47 @@ class HomeViewTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.home_sort, "completion")
 
+    def test_completing_a_title_refreshes_the_themed_shelf(self):
+        """Completing the last episode removes the title from the in-progress shelf."""
+        anime = Anime.objects.get(user=self.user)
+        anime.progress = 23
+        anime.save()
+        response = self.client.post(
+            reverse("progress_edit", args=[MediaTypes.ANIME.value, anime.pk]),
+            {"operation": "increase", "home_status": Status.IN_PROGRESS.value},
+            headers={"HX-Request": "true"},
+        )
+        self.assertEqual(response.headers["HX-Refresh"], "true")
+        self.assertNotContains(self.client.get(reverse("home")), "Test Anime")
+
+    def test_home_theme_layouts_and_planning_shelf(self):
+        """The same library gets one spotlight, a gallery, or the classic grid."""
+        for theme in ("matte-black", "contact-sheet", "classic"):
+            with self.subTest(theme=theme):
+                self.user.theme = theme
+                self.user.save(update_fields=["theme"])
+                response = self.client.get(reverse("home"))
+                self.assertContains(response, f'data-theme="{theme}"')
+                if theme == "classic":
+                    self.assertTemplateUsed(
+                        response, "app/components/classic_home_card.html"
+                    )
+                    self.assertContains(response, "Planned Movie")
+                else:
+                    self.assertTemplateUsed(
+                        response, "app/components/themed_home_card.html"
+                    )
+                    self.assertNotContains(response, "Planned Movie")
+                    self.assertContains(response, "Test Anime")
+                    self.assertContains(
+                        response,
+                        'class="shelf-card shelf-feature"',
+                        count=int(theme == "matte-black"),
+                    )
+                    planning = self.client.get(reverse("home"), {"shelf": "planning"})
+                    self.assertContains(planning, "Planned Movie")
+                    self.assertNotContains(planning, "Test Anime")
+
     def test_home_view_hides_unreleased_when_filter_enabled(self):
         """Test home view can hide unreleased media in existing sections."""
         response = self.client.get(reverse("home") + "?hide_unreleased=true")

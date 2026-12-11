@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('app', '0065_library_insights'),
         ('auth', '0012_alter_user_first_name_max_length'),
-        ('users', '0056_user_home_hide_unreleased'),
+        ('users', '0057_user_theme'),
     ]
 
     operations = [

@@ -1,0 +1,42 @@
+{% load app_tags i18n %}
+
+<a href="{{ media.item|media_url }}"
+   class="shelf-art"
+   aria-label="{{ media }}">
+  {% if media == featured_media %}
+    {% if featured_image and featured_image != IMG_NONE %}
+      <img src="{{ featured_image }}" alt="" fetchpriority="high">
+    {% endif %}
+  {% else %}
+    <img src="{{ media.item.image|default:IMG_NONE }}" alt="" loading="lazy">
+  {% endif %}
+</a>
+<div class="shelf-caption">
+  <p class="shelf-kind">
+    {% if media == featured_media %}{% trans "Up next" %} · {% endif %}
+    {{ media.item.media_type|media_type_readable }}
+    {% if media == featured_media and media.item.media_type == MediaTypes.SEASON.value %}{{ media.item.season_number }}{% endif %}
+  </p>
+  <a class="shelf-title" href="{{ media.item|media_url }}">{% if media == featured_media %}{{ media.item.title }}{% else %}{{ media }}{% endif %}</a>
+  {% if media.next_event and not media.next_event.is_max_datetime %}
+    <p class="shelf-release">
+      {% if media.next_event.content_number %}{{ media.item.media_type|short_unit }}{{ media.next_event.content_number }} ·{% endif %}
+      {{ media.next_event.datetime|natural_day:user }}
+    </p>
+  {% endif %}
+</div>
+{% if home_status != Status.PLANNING.value %}
+  <div class="shelf-progress"
+       id="progress-{{ media.item.media_type }}-{{ media.id }}">
+    {% include "app/components/progress_changer.html" with media=media user=user csrf_token=csrf_token MediaTypes=MediaTypes home_status=home_status only %}
+  </div>
+{% endif %}
+<details class="shelf-menu"
+         @click.outside="$el.open = false"
+         @keydown.escape="$el.open = false">
+  <summary aria-label="{% blocktrans with title=media %}Actions for {{ title }}{% endblocktrans %}">
+    {% include "app/icons/ellipsis.svg" with classes="w-5 h-5" %}
+  </summary>
+  <div class="shelf-action-buttons"
+       @click="$el.closest('details').open = false">{% include "app/components/home_action_buttons.html" %}</div>
+</details>

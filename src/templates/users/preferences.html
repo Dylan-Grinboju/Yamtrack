@@ -1,6 +1,6 @@
 {% extends "users/base.html" %}
 {% load user_tags %}
-{% load app_tags %}
+{% load app_tags i18n %}
 
 {% block title %}
   Preferences - Yamtrack
@@ -15,6 +15,17 @@
     <p class="text-gray-400 mb-5 text-sm">Customize the look and behavior of the application.</p>
     <form method="post">
       {% csrf_token %}
+
+      <div class="mb-5 flex items-center justify-between gap-3 p-3 bg-[#39404b] rounded-md">
+        <label for="theme" class="text-sm font-medium text-gray-200">{% trans "Theme" %}</label>
+        <select id="theme"
+                name="theme"
+                class="p-2 bg-[#39404b] rounded-md text-white text-sm border border-gray-600 focus:ring-2 focus:ring-indigo-400">
+          {% for key, name in theme_choices %}
+            <option value="{{ key }}" {% if user.theme == key %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
 
       {# Media Card Overlay #}
       <div class="mb-5">
