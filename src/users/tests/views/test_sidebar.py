@@ -60,6 +60,25 @@ class SidebarViewTests(TestCase):
         self.assertEqual(len(messages), 1)
         self.assertIn("Settings updated", str(messages[0]))
 
+    def test_theme_preference(self):
+        """A saved theme is used on the next request and survives stale submissions."""
+        url = reverse("preferences")
+        self.assertEqual(self.user.theme, "matte-black")
+        response = self.client.post(url, {"theme": "contact-sheet"}, follow=True)
+        self.assertContains(response, 'data-theme="contact-sheet"')
+        self.assertContains(
+            response,
+            '<option value="contact-sheet" selected>Contact Sheet</option>',
+            html=True,
+        )
+        for data in ({}, {"theme": "unregistered"}):
+            self.client.post(url, data)
+            self.user.refresh_from_db()
+            self.assertEqual(self.user.theme, "contact-sheet")
+        self.client.post(url, {"theme": "matte-black"})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.theme, "matte-black")
+
     def test_sidebar_post_demo_user(self):
         """Test POST request from a demo user to preferences."""
         self.user.is_demo = True

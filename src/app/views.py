@@ -41,6 +41,7 @@ from users.models import (
     MediaStatusChoices,
     User,
 )
+from users.themes import get_theme
 
 logger = logging.getLogger(__name__)
 
@@ -94,13 +95,28 @@ def home(request):
         for section_key in (Status.IN_PROGRESS.value, Status.PLANNING.value)
     ]
 
+    active_section = next(
+        (
+            section
+            for section in home_sections
+            if section["id"] == request.GET.get("shelf")
+        ),
+        home_sections[0],
+    )
     context = {
         "home_sections": home_sections,
+        "active_shelf": active_section["id"],
         "current_sort": sort_by,
         "sort_choices": HomeSortChoices.choices,
         "hide_unreleased": hide_unreleased,
         "items_limit": items_limit,
     }
+    if (
+        active_section["key"] == Status.IN_PROGRESS.value
+        and get_theme(request.user).layout == "spotlight"
+    ):
+        spotlight = home_helpers.get_spotlight(active_section["media_types"])
+        context["featured_media"], context["featured_image"] = spotlight
     return render(request, "app/home.html", context)
 
 
@@ -145,7 +161,17 @@ def progress_edit(request, media_type, instance_id):
             response = HttpResponse()
             response["HX-Retarget"] = f"#home-media-{media.item.media_type}-{media.id}"
             response["HX-Reswap"] = "delete"
+            if get_theme(request.user).layout != "classic":
+                response["HX-Refresh"] = "true"
             return response
+
+    if (
+        home_status == Status.IN_PROGRESS.value
+        and media.status != home_status
+        and get_theme(request.user).layout != "classic"
+    ):
+        # Rebuild the shelf count, spotlight, and empty state after completion.
+        return HttpResponse(headers={"HX-Refresh": "true"})
 
     context = {
         "media": media,

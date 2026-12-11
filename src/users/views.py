@@ -22,6 +22,7 @@ from users.models import (
     TimeFormatChoices,
     WeekStartDayChoices,
 )
+from users.themes import theme_choices
 
 logger = logging.getLogger(__name__)
 
@@ -229,6 +230,7 @@ def preferences(request):
             {
                 "media_types": media_types,
                 "quick_watch_date_choices": QuickWatchDateChoices.choices,
+                "theme_choices": theme_choices(),
                 "date_format_choices": DateFormatChoices.choices,
                 "time_format_choices": TimeFormatChoices.choices,
                 "week_start_day_choices": WeekStartDayChoices.choices,
@@ -242,6 +244,9 @@ def preferences(request):
         return redirect("preferences")
 
     # Process form submission
+    request.user.theme = request.user.get_valid_preference(
+        "theme", request.POST.get("theme")
+    )
     request.user.clickable_media_cards = "clickable_media_cards" in request.POST
     request.user.obfuscate_unseen_episodes = "obfuscate_unseen_episodes" in request.POST
     request.user.quick_watch_date = request.POST.get(

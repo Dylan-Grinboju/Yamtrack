@@ -108,6 +108,10 @@ Open the development server at:
 http://localhost:8000
 ```
 
+## Interface themes
+
+Register a theme in `THEMES` in `src/users/themes.py` with a stable key, a display name, and a Home layout. The available layouts are `spotlight`, `gallery`, and `classic`. Add the palette under `[data-theme="your-key"]` in `src/static/css/themes.css` for a spotlight or gallery theme. Settings → Preferences lists registered themes automatically. Adding a choice does not require a migration.
+
 ## Documentation
 
 Install the docs dependency group, then serve the docs from the current checkout:

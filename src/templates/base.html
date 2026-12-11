@@ -2,7 +2,10 @@
 {% load app_tags %}
 
 <!DOCTYPE html>
-<html lang="en" class="scheme-dark bg-[#212529]">
+<html lang="en"
+      class="scheme-dark bg-[#212529]"
+      data-theme="{{ request.user.theme|default:'classic' }}"
+      data-home-layout="{{ home_layout }}">
   <head>
     {# Required meta tags #}
     <meta charset="UTF-8">
@@ -26,6 +29,10 @@
     <link rel="stylesheet"
           type="text/css"
           href="{% static 'css/main.css' %}{% get_static_file_mtime 'css/main.css' %}">
+    {% if home_layout != "classic" %}
+      <link rel="stylesheet"
+            href="{% static 'css/themes.css' %}{% get_static_file_mtime 'css/themes.css' %}">
+    {% endif %}
 
     <script src="{% static 'js/libraries/htmx-2.0.4.min.js' %}"></script>
     <script defer src="{% static 'js/libraries/alpinejs-3.14.9.min.js' %}"></script>

@@ -1,77 +1,97 @@
-{% load app_tags %}
+{% load app_tags i18n %}
 
 <section class="space-y-5">
-  <div class="space-y-4">
-    <div class="flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#39404b] {% if section.key == Status.IN_PROGRESS.value %}{{ Status.IN_PROGRESS.value|status_color }}{% else %}{{ Status.PLANNING.value|status_color }}{% endif %}">
-          {% if section.key == Status.IN_PROGRESS.value %}
-            {% include "app/icons/states/in-progress.svg" with classes="h-5 w-5" %}
-          {% else %}
-            {% include "app/icons/states/planning.svg" with classes="h-5 w-5" %}
-          {% endif %}
-        </div>
-        <div>
-          <h2 class="text-2xl font-semibold text-white">{{ section.key|media_status_readable|title }}</h2>
-        </div>
-      </div>
-      <span class="inline-flex items-center gap-2 rounded-full border border-gray-700 bg-[#39404b] px-3 py-1 text-sm text-gray-300">
-        {% if section.key == Status.IN_PROGRESS.value %}
-          {% include "app/icons/pulse.svg" with classes="h-4 w-4 text-indigo-400" %}
+  {% if home_layout != "classic" %}
+    <div class="shelf-heading{% if featured_media %} sr-only{% endif %}">
+      <h1>
+        {% if home_layout == "gallery" and section.key == Status.IN_PROGRESS.value %}
+          {% trans "On your shelf" %}
         {% else %}
-          {% include "app/icons/leaf.svg" with classes="h-4 w-4 text-sky-400" %}
+          {{ section.key|media_status_readable|capfirst }}
         {% endif %}
-        {{ section.count }} item{{ section.count|pluralize }}
+      </h1>
+      <span>
+        {% blocktrans trimmed count item_count=section.count %}
+          {{ item_count }} title
+        {% plural %}
+          {{ item_count }} titles
+        {% endblocktrans %}
       </span>
     </div>
-    <div class="relative h-px overflow-hidden rounded-full bg-gray-700/80">
-      <div class="absolute inset-y-0 left-0 w-full bg-linear-to-r {% if section.key == Status.IN_PROGRESS.value %}from-indigo-400 via-indigo-400/45 to-indigo-400/8{% else %}from-sky-400 via-sky-400/45 to-sky-400/8{% endif %}">
+  {% else %}
+    <div class="space-y-4">
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#39404b] {% if section.key == Status.IN_PROGRESS.value %}{{ Status.IN_PROGRESS.value|status_color }}{% else %}{{ Status.PLANNING.value|status_color }}{% endif %}">
+            {% if section.key == Status.IN_PROGRESS.value %}
+              {% include "app/icons/states/in-progress.svg" with classes="h-5 w-5" %}
+            {% else %}
+              {% include "app/icons/states/planning.svg" with classes="h-5 w-5" %}
+            {% endif %}
+          </div>
+          <div>
+            <h2 class="text-2xl font-semibold text-white">{{ section.key|media_status_readable|title }}</h2>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-2 rounded-full border border-gray-700 bg-[#39404b] px-3 py-1 text-sm text-gray-300">
+          {% if section.key == Status.IN_PROGRESS.value %}
+            {% include "app/icons/pulse.svg" with classes="h-4 w-4 text-indigo-400" %}
+          {% else %}
+            {% include "app/icons/leaf.svg" with classes="h-4 w-4 text-sky-400" %}
+          {% endif %}
+          {{ section.count }} item{{ section.count|pluralize }}
+        </span>
       </div>
-      <div class="absolute top-1/2 left-0 h-1.5 w-1.5 -translate-y-1/2 rounded-full {% if section.key == Status.IN_PROGRESS.value %}bg-indigo-400{% else %}bg-sky-400{% endif %}">
+      <div class="relative h-px overflow-hidden rounded-full bg-gray-700/80">
+        <div class="absolute inset-y-0 left-0 w-full bg-linear-to-r {% if section.key == Status.IN_PROGRESS.value %}from-indigo-400 via-indigo-400/45 to-indigo-400/8{% else %}from-sky-400 via-sky-400/45 to-sky-400/8{% endif %}">
+        </div>
+        <div class="absolute top-1/2 left-0 h-1.5 w-1.5 -translate-y-1/2 rounded-full {% if section.key == Status.IN_PROGRESS.value %}bg-indigo-400{% else %}bg-sky-400{% endif %}">
+        </div>
       </div>
     </div>
-  </div>
-
+  {% endif %}
   {% if section.media_types %}
-    <div class="space-y-8">
+    <div class="theme-shelf space-y-8">
       {% for media_type, media_list in section.media_types.items %}
-        <div class="space-y-4 home-type"
-             x-data="yamtrackHomeRow('yamtrack.homeRow.{{ section.id }}.{{ media_type }}')">
-          {# Apply the saved one-row state before first paint so the grid never flashes #}
-          <script>yamtrackApplyRow(document.currentScript.parentElement, "yamtrack.homeRow.{{ section.id }}.{{ media_type }}");</script>
-          <div class="mb-4 flex items-center gap-2">
-            <button type="button"
-                    @click="toggle()"
-                    :aria-expanded="(!row).toString()"
-                    class="flex flex-1 min-w-0 items-center gap-2 text-left cursor-pointer">
-              <h3 class="text-lg font-semibold text-white">{{ media_type|media_type_readable_plural }}</h3>
-              <span class="text-sm text-gray-400">{{ media_list.total }}</span>
-              <span class="swipe-hint text-xs text-gray-500">swipe →</span>
-            </button>
-            <div class="row-arrows items-center gap-1" x-show="overflowing">
+        <div class="{% if home_layout == 'classic' %}space-y-4 home-type{% else %}shelf-group{% endif %}"
+             {% if home_layout == 'classic' %}x-data="yamtrackHomeRow('yamtrack.homeRow.{{ section.id }}.{{ media_type }}')"{% endif %}>
+          {% if home_layout == "classic" %}
+            {# Apply the saved one-row state before first paint so the grid never flashes #}
+            <script>yamtrackApplyRow(document.currentScript.parentElement, "yamtrack.homeRow.{{ section.id }}.{{ media_type }}");</script>
+            <div class="mb-4 flex items-center gap-2">
               <button type="button"
-                      @click="slide(-1)"
-                      :disabled="atStart"
-                      title="Scroll left"
-                      class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white disabled:opacity-30 disabled:cursor-default cursor-pointer">
-                {% include "app/icons/chevron-left.svg" with classes="w-4 h-4" %}
+                      @click="toggle()"
+                      :aria-expanded="(!row).toString()"
+                      class="flex flex-1 min-w-0 items-center gap-2 text-left cursor-pointer">
+                <h3 class="text-lg font-semibold text-white">{{ media_type|media_type_readable_plural }}</h3>
+                <span class="text-sm text-gray-400">{{ media_list.total }}</span>
+                <span class="swipe-hint text-xs text-gray-500">swipe →</span>
               </button>
+              <div class="row-arrows items-center gap-1" x-show="overflowing">
+                <button type="button"
+                        @click="slide(-1)"
+                        :disabled="atStart"
+                        title="Scroll left"
+                        class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white disabled:opacity-30 disabled:cursor-default cursor-pointer">
+                  {% include "app/icons/chevron-left.svg" with classes="w-4 h-4" %}
+                </button>
+                <button type="button"
+                        @click="slide(1)"
+                        :disabled="atEnd"
+                        title="Scroll right"
+                        class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white disabled:opacity-30 disabled:cursor-default cursor-pointer">
+                  {% include "app/icons/chevron-right.svg" with classes="w-4 h-4" %}
+                </button>
+              </div>
               <button type="button"
-                      @click="slide(1)"
-                      :disabled="atEnd"
-                      title="Scroll right"
-                      class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white disabled:opacity-30 disabled:cursor-default cursor-pointer">
-                {% include "app/icons/chevron-right.svg" with classes="w-4 h-4" %}
+                      @click="toggle()"
+                      :title="row ? 'Show all as a grid' : 'Collapse to one row'"
+                      class="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white cursor-pointer">
+                <span class="icon-collapse">{% include "app/icons/chevron-up.svg" with classes="w-4 h-4" %}</span>
+                <span class="icon-expand">{% include "app/icons/chevron-down.svg" with classes="w-4 h-4" %}</span>
               </button>
             </div>
-            <button type="button"
-                    @click="toggle()"
-                    :title="row ? 'Show all as a grid' : 'Collapse to one row'"
-                    class="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white cursor-pointer">
-              <span class="icon-collapse">{% include "app/icons/chevron-up.svg" with classes="w-4 h-4" %}</span>
-              <span class="icon-expand">{% include "app/icons/chevron-down.svg" with classes="w-4 h-4" %}</span>
-            </button>
-          </div>
+          {% endif %}
 
           <div id="media-grid-{{ section.id }}-{{ media_type }}"
                x-ref="grid"
@@ -80,7 +100,7 @@
           </div>
 
           {% if media_list.total > items_limit %}
-            <div class="mt-5 flex justify-center">
+            <div class="shelf-load mt-5 flex justify-center">
               <button hx-get="{% url 'home' %}?sort={{ current_sort }}&load_status={{ section.key }}&load_media_type={{ media_type }}{% if hide_unreleased %}&hide_unreleased=true{% endif %}"
                       hx-target="#media-grid-{{ section.id }}-{{ media_type }}"
                       hx-swap="beforeend"
@@ -88,7 +108,9 @@
                       hx-trigger="click"
                       type="button"
                       class="rounded-md border border-gray-700 bg-[#2a2f35] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#313842] cursor-pointer"
-                      hx-on:click="this.remove()">Load all ({{ media_list.total }})</button>
+                      hx-on::after-request="if (event.detail.successful) this.remove()">
+                Load all ({{ media_list.total }}){% if home_layout != "classic" %} ? {{ media_type|media_type_readable_plural }}{% endif %}
+              </button>
               <div id="loading-indicator-{{ section.id }}-{{ media_type }}"
                    class="htmx-indicator hidden text-center">
                 <div class="inline-flex items-center justify-center">

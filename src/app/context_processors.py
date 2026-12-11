@@ -3,11 +3,13 @@
 from django.conf import settings
 
 from app.models import MediaTypes, Sources, Status, UserMessage
+from users.themes import get_theme
 
 
-def export_vars(request):  # noqa: ARG001
+def export_vars(request):
     """Export variables to templates."""
     return {
+        "home_layout": get_theme(request.user).layout,
         "REGISTRATION": settings.REGISTRATION,
         "REDIRECT_LOGIN_TO_SSO": settings.REDIRECT_LOGIN_TO_SSO,
         "IMG_NONE": settings.IMG_NONE,
