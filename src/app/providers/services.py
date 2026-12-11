@@ -4,6 +4,7 @@ import time
 import requests
 from defusedxml import ElementTree
 from django.conf import settings
+from django.core.cache import cache
 from pyrate_limiter import RedisBucket
 from redis import Redis
 from requests.adapters import HTTPAdapter
@@ -27,6 +28,31 @@ logger = logging.getLogger(__name__)
 # longest a rate limited request waits before retrying; a provider asking for
 # more (a daily quota, hours away) fails right away instead of hanging the caller
 MAX_RATE_LIMIT_WAIT = 60
+
+
+def rate_limit_key(provider):
+    """Return the cache key remembering that a provider is rate limiting us."""
+    return f"rate_limited_{provider}"
+
+
+def raise_if_rate_limited(provider):
+    """Fail right away while a provider's long rate limit is still running.
+
+    Asking again would only be refused, and the local limiter holds a refused
+    request back for up to a minute, which stalls the page waiting on it.
+    """
+    blocked = cache.get(rate_limit_key(provider))
+    if not blocked:
+        return
+
+    response = requests.Response()
+    response.status_code = requests.codes.too_many_requests
+    response._content = blocked["body"].encode()
+    response.headers["Retry-After"] = str(
+        max(int(blocked["until"] - time.time()), 1),
+    )
+    msg = f"Still rate limited by {provider}"
+    raise requests.exceptions.HTTPError(msg, response=response)
 
 
 def get_redis_client():
@@ -161,6 +187,8 @@ def api_request(
     Returns:
         Parsed JSON dict or ElementTree for XML
     """
+    raise_if_rate_limited(provider)
+
     try:
         request_kwargs = {
             "url": url,
@@ -195,6 +223,14 @@ def api_request(
                     "Rate limited for %s seconds by %s, not waiting",
                     seconds_to_wait,
                     provider,
+                )
+                cache.set(
+                    rate_limit_key(provider),
+                    {
+                        "body": error_resp.text,
+                        "until": time.time() + seconds_to_wait,
+                    },
+                    timeout=seconds_to_wait,
                 )
                 raise error from None
             logger.warning("Rate limited, waiting %s seconds", seconds_to_wait)

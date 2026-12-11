@@ -2,6 +2,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import requests
+from django.core.cache import cache
 from django.test import TestCase
 
 from app.models import MediaTypes, Sources
@@ -117,16 +118,35 @@ class ServicesTests(TestCase):
         limited = MagicMock()
         limited.status_code = 429
         limited.headers = {"Retry-After": "23406"}
+        limited.text = '{"error": "Too Many Requests"}'
         limited.raise_for_status.side_effect = requests.exceptions.HTTPError(
             response=limited,
         )
         mock_get.return_value = limited
+        self.addCleanup(cache.delete, services.rate_limit_key("TEST"))
 
         with self.assertRaises(requests.exceptions.HTTPError):
             services.api_request("TEST", "GET", "https://example.com/api")
 
         mock_sleep.assert_not_called()
         self.assertEqual(mock_get.call_count, 1)
+
+        # until the limit runs out, the provider is not asked again
+        with self.assertRaises(requests.exceptions.HTTPError) as raised:
+            services.api_request("TEST", "GET", "https://example.com/other")
+
+        self.assertEqual(mock_get.call_count, 1)
+        response = raised.exception.response
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json(), {"error": "Too Many Requests"})
+        self.assertGreater(int(response.headers["Retry-After"]), 23000)
+
+        # other providers are not affected
+        mock_get.return_value = MagicMock(**{"json.return_value": {"ok": True}})
+        self.assertEqual(
+            services.api_request("OTHER", "GET", "https://example.com/api"),
+            {"ok": True},
+        )
 
     @patch("app.providers.igdb.cache.delete")
     def test_handle_error_igdb_unauthorized(
