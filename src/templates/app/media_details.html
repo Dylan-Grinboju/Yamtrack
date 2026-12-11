@@ -229,6 +229,16 @@
                     {% endfor %}
                   {% endwith %}
                 </div>
+                <button x-show="rating"
+                        @click="rating = null; showRatingPopup = false; isHovering = false"
+                        hx-post="{% url 'update_media_score' media_type current_instance.id %}"
+                        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                        hx-vals='{"score": ""}'
+                        hx-trigger="click"
+                        hx-swap="none"
+                        class="w-full mt-2 pt-2 border-t border-gray-700 text-xs text-gray-400 hover:text-red-400 transition-colors cursor-pointer">
+                  Clear score
+                </button>
               </div>
             </div>
           {% endif %}

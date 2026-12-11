@@ -451,7 +451,8 @@ def update_media_score(request, media_type, instance_id):
     """Update the user's score for a media item."""
     media = helpers.get_owned_media_or_404(request, media_type, instance_id)
 
-    score = float(request.POST.get("score"))
+    raw_score = request.POST.get("score", "")
+    score = float(raw_score) if raw_score.strip() else None
     media.score = score
     media.save()
     logger.info(

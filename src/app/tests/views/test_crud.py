@@ -244,6 +244,39 @@ class EditMedia(TestCase):
         movie.refresh_from_db()
         self.assertEqual(movie.score, 9)
 
+    def test_clear_media_score(self):
+        """Posting an empty score removes the user's score."""
+        item = Item.objects.create(
+            media_id="10495",
+            source=Sources.TMDB.value,
+            media_type=MediaTypes.MOVIE.value,
+            title="Millennium Actress",
+            image="http://example.com/image.jpg",
+        )
+        movie = Movie.objects.create(
+            item=item,
+            user=self.user,
+            score=8,
+            progress=0,
+            status=Status.COMPLETED.value,
+        )
+
+        response = self.client.post(
+            reverse(
+                "update_media_score",
+                kwargs={
+                    "media_type": MediaTypes.MOVIE.value,
+                    "instance_id": movie.id,
+                },
+            ),
+            {"score": ""},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["score"])
+        movie.refresh_from_db()
+        self.assertIsNone(movie.score)
+
 
 class DeleteMedia(TestCase):
     """Test the deletion of media objects through views."""
