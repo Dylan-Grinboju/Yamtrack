@@ -442,6 +442,38 @@ class Metadata(TestCase):
             ["hastily", "normally", "completely"],
         )
 
+    def test_games_links_and_children(self):
+        """Game metadata links developers/series and lists child DLCs."""
+        response = igdb.game("1942")
+        developers = [dev["name"] for dev in response["details"]["developers"]]
+        self.assertIn("CD Projekt RED", developers)
+        self.assertEqual(
+            response["details"]["developers"][0]["url"],
+            "/games/company/908",
+        )
+        self.assertIn(
+            "The Witcher",
+            [series["name"] for series in response["details"]["series"]],
+        )
+        dlc_titles = [dlc["title"] for dlc in response["related"]["dlcs"]]
+        self.assertIn("The Witcher 3: Wild Hunt - New Quest 'Fool's Gold'", dlc_titles)
+        expansion_titles = [game["title"] for game in response["related"]["expansions"]]
+        self.assertIn("The Witcher 3: Wild Hunt - Blood and Wine", expansion_titles)
+        series_titles = [game["title"] for game in response["related"]["series"]]
+        self.assertIn("The Witcher 2: Assassins of Kings", series_titles)
+        self.assertNotIn("The Witcher 3: Wild Hunt", series_titles)
+        self.assertEqual(response["related_links"]["series"], "/games/series/62")
+
+    def test_games_browse(self):
+        """Browse lists a company's developed games and a series' games."""
+        company = igdb.browse("company", 908, 1)
+        self.assertEqual(company["name"], "CD Projekt RED")
+        self.assertGreater(company["role_counts"]["developed"], 0)
+        self.assertTrue(company["results"])
+        series = igdb.browse("series", 62, 1)
+        self.assertEqual(series["name"], "The Witcher")
+        self.assertEqual(series["results"][0]["title"], "The Witcher")
+
     def test_external_game_steam(self):
         """Test the external_game method for Steam games."""
         igdb_game_id = igdb.external_game("292030", igdb.ExternalGameSource.STEAM)

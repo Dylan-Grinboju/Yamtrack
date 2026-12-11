@@ -8,6 +8,7 @@ from django.utils import timezone
 from app.models import (
     Anime,
     Episode,
+    Game,
     Item,
     MediaTypes,
     Movie,
@@ -15,7 +16,7 @@ from app.models import (
     Sources,
     Status,
 )
-from events.models import Event
+from events.models import Event, SentinelDatetime
 from users.models import HomeSortChoices
 
 
@@ -304,6 +305,36 @@ class HomeViewTests(TestCase):
         self.assertFalse(
             any(media.item.media_id == "planning-with-release" for media in movies),
         )
+
+    def test_home_view_hides_planning_game_without_release_date(self):
+        """Planning games with a TBA release (sentinel event) are hidden."""
+        for media_id, title in (("tba-game", "TBA Game"), ("released-game", "Out")):
+            item = Item.objects.create(
+                media_id=media_id,
+                source=Sources.IGDB.value,
+                media_type=MediaTypes.GAME.value,
+                title=title,
+                image="http://example.com/image.jpg",
+            )
+            Game.objects.create(item=item, user=self.user, status=Status.PLANNING.value)
+            event_datetime = (
+                SentinelDatetime.max_datetime()
+                if media_id == "tba-game"
+                else timezone.now() - timezone.timedelta(days=30)
+            )
+            Event.objects.create(item=item, datetime=event_datetime)
+
+        response = self.client.get(reverse("home") + "?hide_unreleased=true")
+
+        planning_section = next(
+            section
+            for section in response.context["home_sections"]
+            if section["key"] == Status.PLANNING.value
+        )
+        games = planning_section["media_types"][MediaTypes.GAME.value]["items"]
+        game_ids = {media.item.media_id for media in games}
+        self.assertIn("released-game", game_ids)
+        self.assertNotIn("tba-game", game_ids)
 
     def test_home_view_htmx_load_more_preserves_hide_unreleased(self):
         """Test HTMX load more applies hide unreleased filter."""

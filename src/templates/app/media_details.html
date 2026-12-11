@@ -380,7 +380,16 @@
                 <h3 class="text-xs font-semibold text-gray-400 uppercase shrink-0 mt-0.5">{{ key|no_underscore }}</h3>
                 <div class="text-sm text-gray-200 text-right">
                   {% if value|is_list %}
-                    {% for item in value %}<p>{{ item|iso_date_format:request.user }}</p>{% endfor %}
+                    {% for item in value %}
+                      {% if item.url %}
+                        <p>
+                          <a href="{{ item.url }}"
+                             class="hover:text-indigo-400 underline decoration-dotted decoration-gray-500 underline-offset-2 transition-colors duration-200">{{ item.name }}</a>
+                        </p>
+                      {% else %}
+                        <p>{{ item|iso_date_format:request.user }}</p>
+                      {% endif %}
+                    {% endfor %}
                   {% else %}
                     <p>{{ value|default_if_none:"Unknown"|iso_date_format:request.user }}</p>
                   {% endif %}
@@ -444,13 +453,22 @@
             {% if related_items %}
               <section class="mb-8"
                        x-show="tab === 'overview' || tab === 'related-{{ forloop.counter }}'">
-                <h2 class="text-xl font-bold mb-4">
-                  {% if name == "dlcs" %}
-                    DLCs
-                  {% else %}
-                    {{ name|no_underscore|title }}
-                  {% endif %}
-                </h2>
+                <div class="flex items-baseline justify-between gap-x-4 mb-4">
+                  <h2 class="text-xl font-bold">
+                    {% if name == "dlcs" %}
+                      DLCs
+                    {% else %}
+                      {{ name|no_underscore|title }}
+                    {% endif %}
+                    <span class="text-sm font-normal text-gray-400">({{ related_items|length }})</span>
+                  </h2>
+                  {% with view_all=media.related_links|get_key:name %}
+                    {% if view_all %}
+                      <a href="{{ view_all }}"
+                         class="text-sm text-indigo-400 hover:text-indigo-300 whitespace-nowrap">View all</a>
+                    {% endif %}
+                  {% endwith %}
+                </div>
                 <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
                   {% for result in related_items %}
                     {# Set active to highlight the current movie in a collection. Avoid TV media, since seasons have same ID as the parent show #}

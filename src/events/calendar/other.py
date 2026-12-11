@@ -55,21 +55,22 @@ def process_other(item, events_bulk):
             ),
         )
 
-    elif (
-        item.media_type == MediaTypes.GAME.value
-        and date_key in metadata["details"]
-        and metadata["details"][date_key]
-    ):
-        try:
-            content_datetime = date_parser(metadata["details"][date_key])
-        except ValueError:
-            logger.warning(
-                "Invalid %s date for %s: %s",
-                date_key,
-                item,
-                metadata["details"][date_key],
-            )
-            return
+    elif item.media_type == MediaTypes.GAME.value and date_key in metadata["details"]:
+        if metadata["details"][date_key]:
+            try:
+                content_datetime = date_parser(metadata["details"][date_key])
+            except ValueError:
+                logger.warning(
+                    "Invalid %s date for %s: %s",
+                    date_key,
+                    item,
+                    metadata["details"][date_key],
+                )
+                return
+        else:
+            # No release date yet (TBA): mark as unreleased so the home page
+            # "Hide unreleased" filter can tell it apart from released games.
+            content_datetime = SentinelDatetime.max_datetime()
 
         events_bulk.append(
             Event(

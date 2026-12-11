@@ -1,6 +1,6 @@
 from django.utils.text import slugify
 
-from app.models import BasicMedia, Status
+from app.models import BasicMedia, MediaTypes, Status
 
 
 def build_home_section(key, media_types):
@@ -85,9 +85,14 @@ def _is_incoming_media(media):
     return bool(media.next_event and not media.next_event.is_max_datetime)
 
 
+def _is_unreleased_game(media):
+    """Return True for games with a future or not yet announced release date."""
+    return media.item.media_type == MediaTypes.GAME.value and bool(media.next_event)
+
+
 def _is_released_home_media(media, section_key):
     """Return True when media should remain after hiding unreleased entries."""
     if section_key == Status.IN_PROGRESS.value:
         return is_active_in_progress_media(media)
 
-    return not _is_incoming_media(media)
+    return not (_is_incoming_media(media) or _is_unreleased_game(media))

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load app_tags %}
+
+{% block title %}
+  {{ data.name }} - Yamtrack
+{% endblock title %}
+
+{% block content %}
+  {% with base=request.path %}
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
+      <div class="flex items-center gap-x-4 min-w-0">
+        {% if data.image %}
+          <img src="{{ data.image }}"
+               alt="{{ data.name }}"
+               class="h-14 w-auto max-w-32 object-contain rounded bg-white/5 p-1">
+        {% endif %}
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-gray-400 uppercase">
+            {% if data.kind == "company" %}
+              Company
+            {% elif data.kind == "series" %}
+              Series
+            {% else %}
+              Franchise
+            {% endif %}
+          </p>
+          <h2 class="text-2xl font-bold truncate">{{ data.name }}</h2>
+        </div>
+      </div>
+      <div class="flex items-center flex-wrap gap-x-2 gap-y-2">
+        {% if data.kind == "company" %}
+          {% for role, count in data.role_counts.items %}
+            <a href="{{ base }}?role={{ role }}&layout={{ layout }}"
+               class="px-3 py-1.5 text-sm rounded-md transition-colors duration-200 {% if data.role == role %}bg-indigo-600 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">
+              {{ role|capfirst }} ({{ count }})
+            </a>
+          {% endfor %}
+        {% endif %}
+        {% if data.source_url %}
+          <a href="{{ data.source_url }}"
+             target="_blank"
+             class="px-3 py-1.5 text-sm rounded-md bg-gray-700 text-gray-300 hover:bg-gray-600">IGDB</a>
+        {% endif %}
+        <div class="flex rounded-md overflow-hidden border border-gray-700">
+          <a href="{{ base }}?{% if data.role %}role={{ data.role }}&{% endif %}layout=grid"
+             {% if layout == 'grid' %} class="p-2 bg-indigo-600 text-white flex items-center" {% else %} class="p-2 bg-[#39404b] hover:bg-[#454d5a] flex items-center" {% endif %}
+             title="Grid View">{% include "app/icons/four-square.svg" with classes="w-5 h-5" %}</a>
+          <a href="{{ base }}?{% if data.role %}role={{ data.role }}&{% endif %}layout=list"
+             {% if layout == 'list' %} class="p-2 bg-indigo-600 text-white flex items-center" {% else %} class="p-2 bg-[#39404b] hover:bg-[#454d5a] flex items-center" {% endif %}
+             title="List View">{% include "app/icons/list.svg" with classes="w-5 h-5" %}</a>
+        </div>
+      </div>
+    </div>
+
+    {% if data.description %}
+      <p class="text-sm text-gray-400 mb-6 line-clamp-3">{{ data.description }}</p>
+    {% endif %}
+
+    {% if data.results %}
+      {% if layout == 'list' %}
+        <div class="grid grid-cols-1 gap-4">
+          {% for result in data.results %}
+            {% include "app/components/media_card_list.html" with item=result.item title=result.item.title media=result.media %}
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
+          {% for result in data.results %}
+            {% include "app/components/media_card.html" with item=result.item title=result.item.title media=result.media %}
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if data.total_pages > 1 %}
+        <div class="flex flex-wrap justify-center items-center mt-8 gap-x-2 gap-y-3">
+          {% if data.page > 1 %}
+            <a href="{{ base }}?{% if data.role %}role={{ data.role }}&{% endif %}layout={{ layout }}&page={{ data.page|add:'-1' }}"
+               class="p-2 rounded-md bg-[#2a2f35] text-white hover:bg-[#39404b]">
+              {% include "app/icons/chevron-left.svg" with classes="w-5 h-5" %}
+            </a>
+          {% endif %}
+          {% get_pagination_range data.page data.total_pages 2 as pages %}
+          {% for page_num in pages %}
+            {% if page_num %}
+              <a href="{{ base }}?{% if data.role %}role={{ data.role }}&{% endif %}layout={{ layout }}&page={{ page_num }}"
+                 class="w-10 h-10 rounded-md {% if data.page == page_num %}bg-indigo-600{% else %}bg-[#2a2f35] hover:bg-[#39404b]{% endif %} text-white flex items-center justify-center">
+                {{ page_num }}
+              </a>
+            {% else %}
+              <span class="flex items-center justify-center w-10 h-10 text-gray-400">
+                {% include "app/icons/ellipsis.svg" with classes="w-5 h-5" %}
+              </span>
+            {% endif %}
+          {% endfor %}
+          {% if data.page < data.total_pages %}
+            <a href="{{ base }}?{% if data.role %}role={{ data.role }}&{% endif %}layout={{ layout }}&page={{ data.page|add:'1' }}"
+               class="p-2 rounded-md bg-[#2a2f35] text-white hover:bg-[#39404b]">
+              {% include "app/icons/chevron-right.svg" with classes="w-5 h-5" %}
+            </a>
+          {% endif %}
+        </div>
+        <div class="text-center text-sm text-gray-400 mt-3">
+          Page {{ data.page }} of {{ data.total_pages }} ({{ data.total_results }} games)
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="flex flex-col items-center justify-center py-32 px-4 bg-[#2a2f35] rounded-lg">
+        <h3 class="text-xl font-semibold mb-2">No games found</h3>
+        <p class="text-gray-400 text-center max-w-md">IGDB has no games listed here.</p>
+      </div>
+    {% endif %}
+  {% endwith %}
+{% endblock content %}

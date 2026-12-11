@@ -137,6 +137,27 @@ class CalendarOtherTests(CalendarFixturesMixin, TestCase):
         self.assertEqual(events_bulk[0].datetime, date_parser("2025-10-15"))
 
     @patch("events.calendar.other.services.get_media_metadata")
+    def test_process_other_game_without_release_date(self, mock_get_media_metadata):
+        """A game with no announced release date gets the unreleased sentinel."""
+        game_item = Item.objects.create(
+            media_id="194662",
+            source=Sources.IGDB.value,
+            media_type=MediaTypes.GAME.value,
+            title="The Witcher IV",
+            image="http://example.com/w4.jpg",
+        )
+        mock_get_media_metadata.return_value = {
+            "max_progress": None,
+            "details": {"release_date": None},
+        }
+
+        events_bulk = []
+        process_other(game_item, events_bulk)
+
+        self.assertEqual(len(events_bulk), 1)
+        self.assertEqual(events_bulk[0].datetime, SentinelDatetime.max_datetime())
+
+    @patch("events.calendar.other.services.get_media_metadata")
     def test_process_other_invalid_date(self, mock_get_media_metadata):
         """Test process_other with invalid date."""
         mock_get_media_metadata.return_value = {

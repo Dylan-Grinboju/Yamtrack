@@ -31,7 +31,7 @@ from app.models import (
     Status,
     UserMessage,
 )
-from app.providers import manual, services, tmdb
+from app.providers import igdb, manual, services, tmdb
 from app.templatetags import app_tags
 from events.models import Event
 from users.models import (
@@ -306,6 +306,35 @@ def media_search(request):
     }
 
     return render(request, "app/search.html", context)
+
+
+@require_GET
+def game_browse(request, kind, browse_id):
+    """List the games of an IGDB company, series or franchise."""
+    if kind not in ("company", "series", "franchise"):
+        raise Http404
+    try:
+        page = max(int(request.GET.get("page", 1)), 1)
+    except ValueError:
+        page = 1
+    role = request.GET.get("role", "developed")
+    layout = request.GET.get("layout", "grid")
+
+    data = igdb.browse(kind, browse_id, page, role)
+    if data.get("results"):
+        data = {
+            **data,
+            "results": helpers.enrich_items_with_user_data(
+                request, data["results"], "browse"
+            ),
+        }
+
+    context = {
+        "data": data,
+        "media_type": MediaTypes.GAME.value,
+        "layout": layout,
+    }
+    return render(request, "app/game_browse.html", context)
 
 
 @require_GET

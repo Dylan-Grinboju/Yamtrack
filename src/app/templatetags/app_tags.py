@@ -413,6 +413,14 @@ def str_equals(value, arg):
 
 
 @register.filter
+def get_key(mapping, key):
+    """Return mapping[key], or None when the mapping or key is missing."""
+    if not mapping:
+        return None
+    return mapping.get(key)
+
+
+@register.filter
 def get_range(value):
     """Return a range from 1 to the given value."""
     return range(1, int(value) + 1)
