@@ -11,6 +11,21 @@ This fork runs as part of the `isyrr` Dockge stack
 - **Jellyfin:** Jellyfin is on the same Docker network, so its webhook destination is
   `http://yamtrack:8000/webhook/jellyfin/<token>`. The token is on Yamtrack's Settings → Integrations page.
 
+## Logging the sidecar in again
+
+If `ts-yamtrack` ever needs a new login (say its state volume was deleted), note that it restarts every
+60 seconds until it is logged in, and each restart makes a new link. Use a login container that waits:
+
+```
+docker stop ts-yamtrack
+docker run -d --name ts-yamtrack-login -v isyrr_ts-yamtrack-state:/var/lib/tailscale tailscale/tailscale:latest tailscaled --tun=userspace-networking --statedir=/var/lib/tailscale --socket=/tmp/tailscaled.sock
+docker exec -d ts-yamtrack-login tailscale --socket=/tmp/tailscaled.sock up --hostname=yamtrack
+docker exec ts-yamtrack-login tailscale --socket=/tmp/tailscaled.sock status   # prints the login link
+# after approving:
+docker rm -f ts-yamtrack-login
+docker start ts-yamtrack
+```
+
 ## Changing the code
 
 1. Edit the code on `main` (Django templates are in `src/templates`; static files are in `src/static`).
