@@ -1,0 +1,35 @@
+<button type="button"
+        hx-post="{% url 'list_add_toggle' custom_list.id %}"
+        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+        hx-vals='{"source": "{{ result.source|escapejs }}", "media_type": "{{ result.media_type|escapejs }}", "media_id": "{{ result.media_id|escapejs }}"}'
+        hx-swap="outerHTML"
+        hx-disabled-elt="this"
+        title="{% if result.in_list %}In {{ custom_list.name }} (tap to remove){% else %}Add to {{ custom_list.name }}{% endif %}"
+        class="w-8 h-8 rounded-full flex items-center justify-center shadow-lg transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait {% if result.in_list %}bg-emerald-500 hover:bg-red-500 text-white{% else %}bg-indigo-600 hover:bg-indigo-500 text-white{% endif %}">
+  {% if result.in_list %}
+    <svg xmlns="http://www.w3.org/2000/svg"
+         viewBox="0 0 24 24"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="3"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         class="w-4 h-4">
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  {% else %}
+    <svg xmlns="http://www.w3.org/2000/svg"
+         viewBox="0 0 24 24"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="3"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         class="w-4 h-4">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  {% endif %}
+</button>
+{% if oob_count %}
+  <span id="list-items-count" hx-swap-oob="true">{{ items_count }} item{{ items_count|pluralize }}</span>
+{% endif %}

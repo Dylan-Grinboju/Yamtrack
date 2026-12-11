@@ -1,0 +1,16 @@
+{% load app_tags %}
+{% if page == 1 %}
+  {% if not query %}
+    <p class="text-sm text-gray-400 py-8 text-center">
+      Type to search {{ media_type|media_type_readable_plural|lower }} to add to {{ custom_list.name }}.
+    </p>
+  {% elif not results %}
+    <p class="text-sm text-gray-400 py-8 text-center">No {{ media_type|media_type_readable_plural|lower }} found for "{{ query }}".</p>
+  {% else %}
+    <div class="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(130px,1fr))] sm:gap-3">
+      {% include "lists/components/add_items_cards.html" %}
+    </div>
+  {% endif %}
+{% else %}
+  {% include "lists/components/add_items_cards.html" %}
+{% endif %}

@@ -7,7 +7,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
-from app import helpers
+from app import config, helpers
 from app.models import Item, MediaManager, MediaTypes
 from app.providers import services
 from lists.forms import CustomListForm
@@ -195,6 +195,9 @@ def list_detail(request, list_id):
                 "media_types": MediaTypes.values,
                 "items_count": paginator.count,
                 "collaborators_count": custom_list.collaborators.count() + 1,
+                "can_add_items": custom_list.user_can_edit(request.user),
+                "add_media_type": default_add_media_type(custom_list, request.user),
+                "add_media_types": _searchable_media_types(request.user),
             },
         )
         return render(request, "lists/list_detail.html", context)
@@ -248,18 +251,16 @@ def delete(request):
     return helpers.redirect_back(request)
 
 
-@require_GET
-def lists_modal(
-    request,
+def _get_or_create_item(
     source,
     media_type,
     media_id,
     season_number=None,
     episode_number=None,
 ):
-    """Return the modal showing all custom lists and allowing to add to them."""
+    """Return the Item for a provider entry, creating it from metadata if needed."""
     try:
-        item = Item.objects.get(
+        return Item.objects.get(
             media_id=media_id,
             source=source,
             media_type=media_type,
@@ -274,7 +275,7 @@ def lists_modal(
             [season_number],
             episode_number,
         )
-        item = Item.objects.create(
+        return Item.objects.create(
             media_id=media_id,
             source=source,
             media_type=media_type,
@@ -283,6 +284,150 @@ def lists_modal(
             title=metadata["title"],
             image=metadata["image"],
         )
+
+
+def _get_editable_list(user, list_id):
+    """Return a list the user owns or collaborates on, or 404."""
+    return get_object_or_404(
+        CustomList.objects.filter(
+            Q(owner=user) | Q(collaborators=user),
+            id=list_id,
+        ).distinct(),
+    )
+
+
+def _searchable_media_types(user):
+    """Return the media types the add-items search can query."""
+    return [
+        media_type
+        for media_type in user.get_enabled_media_types()
+        if media_type != MediaTypes.SEASON.value
+    ]
+
+
+def default_add_media_type(custom_list, user):
+    """Pick the add-items search type: what the list mostly holds, else last used."""
+    searchable = _searchable_media_types(user)
+    counts = (
+        custom_list.items.filter(media_type__in=searchable)
+        .values("media_type")
+        .annotate(total=Count("id"))
+        .order_by("-total")
+    )
+    if counts:
+        return counts[0]["media_type"]
+    if user.last_search_type in searchable:
+        return user.last_search_type
+    return searchable[0] if searchable else MediaTypes.TV.value
+
+
+@require_GET
+def list_add_search(request, list_id):
+    """Search a provider and return results that can be added to this list."""
+    custom_list = _get_editable_list(request.user, list_id)
+    searchable = _searchable_media_types(request.user)
+    media_type = request.GET.get("media_type")
+    if media_type not in searchable:
+        media_type = default_add_media_type(custom_list, request.user)
+    query = request.GET.get("q", "").strip()
+    try:
+        page = max(int(request.GET.get("page", 1)), 1)
+    except ValueError:
+        page = 1
+
+    results = []
+    has_next = False
+    if query:
+        source = config.get_default_source_name(media_type).value
+        data = services.search(media_type, query, page, source)
+        results = data.get("results", [])
+        has_next = page < data.get("total_pages", 1)
+
+        in_list = set(
+            custom_list.items.filter(
+                media_type=media_type,
+                source=source,
+                season_number=None,
+                episode_number=None,
+            ).values_list("media_id", flat=True),
+        )
+        for result in results:
+            result["in_list"] = str(result["media_id"]) in in_list
+
+    return render(
+        request,
+        "lists/components/add_items_results.html",
+        {
+            "custom_list": custom_list,
+            "results": results,
+            "query": query,
+            "media_type": media_type,
+            "page": page,
+            "has_next": has_next,
+        },
+    )
+
+
+@require_POST
+def list_add_toggle(request, list_id):
+    """Add a search result to this list, or remove it if it is already there."""
+    custom_list = _get_editable_list(request.user, list_id)
+    media_type = request.POST["media_type"]
+    if media_type not in _searchable_media_types(request.user):
+        msg = "Unsupported media type"
+        raise Http404(msg)
+    item = _get_or_create_item(
+        request.POST["source"],
+        media_type,
+        request.POST["media_id"],
+    )
+
+    if custom_list.items.filter(id=item.id).exists():
+        custom_list.items.remove(item)
+        logger.info("%s removed from %s.", item, custom_list)
+        in_list = False
+    else:
+        custom_list.items.add(item)
+        logger.info("%s added to %s.", item, custom_list)
+        in_list = True
+
+    response = render(
+        request,
+        "lists/components/add_item_button.html",
+        {
+            "custom_list": custom_list,
+            "result": {
+                "media_id": item.media_id,
+                "source": item.source,
+                "media_type": item.media_type,
+                "title": item.title,
+                "in_list": in_list,
+            },
+            "items_count": custom_list.items.count(),
+            "oob_count": True,
+        },
+    )
+    response["HX-Trigger"] = "list-items-changed"
+    return response
+
+
+@require_GET
+def lists_modal(
+    request,
+    source,
+    media_type,
+    media_id,
+    season_number=None,
+    episode_number=None,
+):
+    """Return the modal showing all custom lists and allowing to add to them."""
+    item = _get_or_create_item(
+        source,
+        media_type,
+        media_id,
+        season_number,
+        episode_number,
+    )
 
     custom_lists = CustomList.objects.get_user_lists_with_item(request.user, item)
 

@@ -20,6 +20,16 @@ urlpatterns = [
         name="lists_modal",
     ),
     path("list/<int:list_id>", views.list_detail, name="list_detail"),
+    path(
+        "list/<int:list_id>/add/search",
+        views.list_add_search,
+        name="list_add_search",
+    ),
+    path(
+        "list/<int:list_id>/add/toggle",
+        views.list_add_toggle,
+        name="list_add_toggle",
+    ),
     path("list/create", views.create, name="list_create"),
     path("list/edit", views.edit, name="list_edit"),
     path("list/delete", views.delete, name="list_delete"),

@@ -1,0 +1,26 @@
+{% load app_tags %}
+{% for result in results %}
+  <div class="relative flex sm:block items-center gap-3 py-2 sm:py-0 border-b border-white/5 sm:border-0 sm:bg-[#2a2f35] sm:rounded-lg sm:overflow-hidden">
+    <img src="{{ result.image }}"
+         alt=""
+         loading="lazy"
+         class="w-10 sm:w-full aspect-[2/3] object-cover rounded sm:rounded-none shrink-0 bg-[#39404b]">
+    <div class="min-w-0 flex-1 sm:px-2 sm:py-1.5">
+      <p class="text-sm sm:text-xs text-white truncate" title="{{ result.title }}">{{ result.title }}</p>
+      <p class="text-xs text-gray-400 sm:hidden">
+        {{ result.media_type|media_type_readable }}
+        {% if result.in_list %}· in list{% endif %}
+      </p>
+    </div>
+    <div class="shrink-0 sm:absolute sm:top-2 sm:right-2">{% include "lists/components/add_item_button.html" %}</div>
+  </div>
+{% endfor %}
+{% if has_next %}
+  <div class="col-span-full flex justify-center py-3">
+    <button type="button"
+            hx-get="{% url 'list_add_search' custom_list.id %}?q={{ query|urlencode }}&media_type={{ media_type }}&page={{ page|add:1 }}"
+            hx-target="closest div"
+            hx-swap="outerHTML"
+            class="px-4 py-2 text-sm rounded-md bg-[#39404b] hover:bg-[#454d5a] text-gray-200 cursor-pointer">More results</button>
+  </div>
+{% endif %}

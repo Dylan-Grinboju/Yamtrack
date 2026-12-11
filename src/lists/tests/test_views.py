@@ -907,3 +907,122 @@ class ListItemToggleTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context["has_item"])  # Item was removed
+
+
+class ListAddItemsTests(TestCase):
+    """Tests for searching and adding items from inside a list."""
+
+    def setUp(self):
+        """Create an owner, a stranger and a list with one TV show."""
+        self.credentials = {"username": "owner", "password": "12345"}
+        self.user = get_user_model().objects.create_user(**self.credentials)
+        self.stranger_credentials = {"username": "stranger", "password": "12345"}
+        self.stranger = get_user_model().objects.create_user(
+            **self.stranger_credentials,
+        )
+        self.client.login(**self.credentials)
+        self.custom_list = CustomList.objects.create(name="Top TV", owner=self.user)
+        self.got = Item.objects.create(
+            media_id="1399",
+            source=Sources.TMDB.value,
+            media_type=MediaTypes.TV.value,
+            title="Game of Thrones",
+            image="http://example.com/got.jpg",
+        )
+        self.custom_list.items.add(self.got)
+
+    def test_list_detail_defaults_add_type_to_list_contents(self):
+        """The add panel starts on the media type the list mostly holds."""
+        response = self.client.get(reverse("list_detail", args=[self.custom_list.id]))
+
+        self.assertTrue(response.context["can_add_items"])
+        self.assertEqual(response.context["add_media_type"], MediaTypes.TV.value)
+        self.assertContains(response, "Add items")
+
+    @patch("lists.views.services.search")
+    def test_search_marks_items_already_in_list(self, mock_search):
+        """Search results flag entries that are already in the list."""
+        mock_search.return_value = {
+            "page": 1,
+            "total_pages": 1,
+            "total_results": 2,
+            "results": [
+                {
+                    "media_id": 1399,
+                    "source": Sources.TMDB.value,
+                    "media_type": MediaTypes.TV.value,
+                    "title": "Game of Thrones",
+                    "image": "http://example.com/got.jpg",
+                },
+                {
+                    "media_id": 1396,
+                    "source": Sources.TMDB.value,
+                    "media_type": MediaTypes.TV.value,
+                    "title": "Breaking Bad",
+                    "image": "http://example.com/bb.jpg",
+                },
+            ],
+        }
+
+        response = self.client.get(
+            reverse("list_add_search", args=[self.custom_list.id]),
+            {"q": "thrones", "media_type": MediaTypes.TV.value},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        in_list = {r["title"]: r["in_list"] for r in response.context["results"]}
+        self.assertEqual(in_list, {"Game of Thrones": True, "Breaking Bad": False})
+        mock_search.assert_called_once_with(
+            MediaTypes.TV.value,
+            "thrones",
+            1,
+            Sources.TMDB.value,
+        )
+
+    @patch("lists.views.services.get_media_metadata")
+    def test_toggle_adds_then_removes_new_item(self, mock_metadata):
+        """Toggling a search result creates the item, adds it, then removes it."""
+        mock_metadata.return_value = {
+            "title": "Breaking Bad",
+            "image": "http://example.com/bb.jpg",
+        }
+        url = reverse("list_add_toggle", args=[self.custom_list.id])
+        payload = {
+            "source": Sources.TMDB.value,
+            "media_type": MediaTypes.TV.value,
+            "media_id": "1396",
+        }
+
+        response = self.client.post(url, payload)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["HX-Trigger"], "list-items-changed")
+        self.assertTrue(
+            self.custom_list.items.filter(media_id="1396").exists(),
+        )
+        self.assertContains(response, "2 items")
+
+        self.client.post(url, payload)
+        self.assertFalse(self.custom_list.items.filter(media_id="1396").exists())
+
+    def test_stranger_cannot_search_or_add(self):
+        """Users without edit access to the list get a 404."""
+        self.client.logout()
+        self.client.login(**self.stranger_credentials)
+
+        search = self.client.get(
+            reverse("list_add_search", args=[self.custom_list.id]),
+            {"q": "x"},
+        )
+        toggle = self.client.post(
+            reverse("list_add_toggle", args=[self.custom_list.id]),
+            {
+                "source": Sources.TMDB.value,
+                "media_type": MediaTypes.TV.value,
+                "media_id": "1399",
+            },
+        )
+
+        self.assertEqual(search.status_code, 404)
+        self.assertEqual(toggle.status_code, 404)
+        self.assertEqual(self.custom_list.items.count(), 1)

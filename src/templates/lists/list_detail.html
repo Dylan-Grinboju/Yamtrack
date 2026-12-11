@@ -28,16 +28,34 @@
           <span class="text-sm text-gray-400">
             {{ collaborators_count }} collaborator{{ collaborators_count|pluralize }}
             <span class="mx-2">•</span>
-            {{ items_count }} item{{ items_count|pluralize }}
+            <span id="list-items-count">{{ items_count }} item{{ items_count|pluralize }}</span>
           </span>
         </div>
       </div>
     </div>
-    <button @click="showModal = true"
-            class="px-4 py-2 bg-[#39404b] hover:bg-[#454d5a] rounded-md transition-colors flex items-center gap-2 text-sm group cursor-pointer">
-      {% include "app/icons/horizontal-sliders.svg" with classes="w-4 h-4 text-gray-400 group-hover:text-white transition-colors" %}
-      <span>Edit List</span>
-    </button>
+    <div class="flex items-center gap-2">
+      {% if can_add_items %}
+        <button @click="$dispatch('open-add-items')"
+                class="hidden sm:flex px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md transition-colors items-center gap-2 text-sm cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg"
+               viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="2.5"
+               stroke-linecap="round"
+               stroke-linejoin="round"
+               class="w-4 h-4">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Add items</span>
+        </button>
+      {% endif %}
+      <button @click="showModal = true"
+              class="px-4 py-2 bg-[#39404b] hover:bg-[#454d5a] rounded-md transition-colors flex items-center gap-2 text-sm group cursor-pointer">
+        {% include "app/icons/horizontal-sliders.svg" with classes="w-4 h-4 text-gray-400 group-hover:text-white transition-colors" %}
+        <span>Edit List</span>
+      </button>
+    </div>
     {% include "lists/components/list_form.html" %}
   </div>
 
@@ -223,8 +241,13 @@
           <h3 class="text-xl font-semibold mb-2">No items in this list yet</h3>
           <p class="text-gray-400 mb-6">Start adding your favorite media to build your collection</p>
           <div class="pt-4">
-            <a href="{{ 'tv'|sample_search }}"
-               class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors">Browse Media</a>
+            {% if can_add_items %}
+              <button @click="$dispatch('open-add-items')"
+                      class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors cursor-pointer">Add items</button>
+            {% else %}
+              <a href="{{ 'tv'|sample_search }}"
+                 class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors">Browse Media</a>
+            {% endif %}
           </div>
         </div>
       </div>
@@ -236,6 +259,123 @@
       </div>
     </div>
   </div>
+  {% if can_add_items %}
+    {# Add items: popup on desktop, bottom sheet on phones #}
+    <button @click="$dispatch('open-add-items')"
+            x-data
+            title="Add items"
+            class="sm:hidden fixed right-5 bottom-5 z-40 w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl flex items-center justify-center cursor-pointer">
+      <svg xmlns="http://www.w3.org/2000/svg"
+           viewBox="0 0 24 24"
+           fill="none"
+           stroke="currentColor"
+           stroke-width="2.5"
+           stroke-linecap="round"
+           stroke-linejoin="round"
+           class="w-7 h-7">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    </button>
+
+    <div x-data="{
+                   open: false,
+                   type: '{{ add_media_type|escapejs }}',
+                   added: 0,
+                   needsReload: false,
+                   show() { this.open = true; this.$nextTick(() => this.$refs.q.focus()); },
+                   close() { this.open = false; if (this.needsReload) { window.location.reload(); } },
+                   setType(value) { this.type = value; this.$nextTick(() => htmx.trigger(this.$refs.q, 'search')); },
+                   refreshGrid() {
+                     this.added++;
+                     const grid = document.getElementById('items-grid');
+                     if (!grid) { this.needsReload = true; return; }
+                     const params = new URLSearchParams(new FormData(document.getElementById('filter-form')));
+                     htmx.ajax('GET', '{% url 'list_detail' custom_list.id %}?' + params.toString(), { target: '#items-grid' });
+                   },
+                 }"
+         x-cloak
+         x-show="open"
+         @open-add-items.window="show()"
+         @list-items-changed.window="refreshGrid()"
+         @keydown.escape.window="if (open) close()"
+         @click.self="close()"
+         class="fixed inset-0 z-50 flex items-end sm:items-start sm:justify-center bg-black/60 sm:pt-20">
+      <div x-show="open"
+           x-transition:enter="transition ease-out duration-150"
+           x-transition:enter-start="translate-y-8 opacity-0"
+           x-transition:enter-end="translate-y-0 opacity-100"
+           class="w-full sm:max-w-3xl sm:mx-4 bg-[#2a2f35] border-t sm:border border-gray-700 rounded-t-2xl sm:rounded-lg shadow-2xl flex flex-col max-h-[78vh] sm:max-h-[80vh]">
+        <div class="sm:hidden w-10 h-1 rounded-full bg-gray-600 mx-auto mt-2"></div>
+        <div class="flex items-center justify-between px-4 pt-3 sm:pt-4">
+          <h2 class="text-base font-semibold text-white">
+            Add to <span class="text-indigo-300">{{ custom_list.name }}</span>
+          </h2>
+          <button @click="close()"
+                  type="button"
+                  title="Close"
+                  class="p-1 text-gray-400 hover:text-white cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 class="w-5 h-5">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="add-items-form"
+              class="px-4 pt-3"
+              @submit.prevent="htmx.trigger($refs.q, 'search')">
+          <input type="hidden" name="media_type" x-model="type">
+          <div class="relative">
+            {% include "app/icons/magnifying-glass.svg" with classes="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" %}
+            <input x-ref="q"
+                   name="q"
+                   type="search"
+                   autocomplete="off"
+                   enterkeyhint="search"
+                   placeholder="Search to add…"
+                   class="w-full py-2 pl-10 pr-9 bg-[#39404b] rounded-md text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                   hx-get="{% url 'list_add_search' custom_list.id %}"
+                   hx-trigger="input changed delay:400ms, search"
+                   hx-include="#add-items-form"
+                   hx-target="#add-items-results"
+                   hx-indicator="#add-items-indicator">
+            <div id="add-items-indicator"
+                 class="htmx-indicator absolute right-3 top-1/2 -translate-y-1/2">
+              <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-indigo-400"></div>
+            </div>
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto scrollbar-hide py-3">
+            {% for media_type in add_media_types %}
+              <button type="button"
+                      @click="setType('{{ media_type }}')"
+                      class="px-3 py-1 rounded-full text-xs whitespace-nowrap transition-colors cursor-pointer"
+                      :class="type === '{{ media_type }}' ? 'bg-indigo-600 text-white' : 'bg-[#39404b] text-gray-300 hover:bg-[#454d5a]'">
+                {{ media_type|media_type_readable_plural }}
+              </button>
+            {% endfor %}
+          </div>
+        </form>
+
+        <div id="add-items-results" class="flex-1 overflow-y-auto px-4 pb-2">
+          <p class="text-sm text-gray-400 py-8 text-center">Type to search, then tap + to add.</p>
+        </div>
+
+        <div class="flex items-center justify-between px-4 py-3 border-t border-white/5">
+          <span class="text-xs text-gray-400"
+                x-text="added ? added + ' change' + (added === 1 ? '' : 's') + ' saved' : 'Tap + to add, ✓ to remove'"></span>
+          <button @click="close()"
+                  type="button"
+                  class="px-4 py-1.5 text-sm rounded-md bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Done</button>
+        </div>
+      </div>
+    </div>
+  {% endif %}
 {% endblock content %}
 
 {% block js %}
