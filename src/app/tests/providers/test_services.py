@@ -90,6 +90,44 @@ class ServicesTests(TestCase):
 
         self.assertEqual(result, {"data": "retry_success"})
 
+    @patch("app.providers.services.time.sleep")
+    @patch("app.providers.services.session.get")
+    def test_rate_limit_waits_for_short_delays(self, mock_get, mock_sleep):
+        """A short rate limit is waited out and the request retried."""
+        limited = MagicMock()
+        limited.status_code = 429
+        limited.headers = {"Retry-After": "2"}
+        limited.raise_for_status.side_effect = requests.exceptions.HTTPError(
+            response=limited,
+        )
+        success = MagicMock()
+        success.json.return_value = {"data": "retry_success"}
+        mock_get.side_effect = [limited, success]
+
+        result = services.api_request("TEST", "GET", "https://example.com/api")
+
+        self.assertEqual(result, {"data": "retry_success"})
+        mock_sleep.assert_called_once_with(5)
+        self.assertEqual(mock_get.call_count, 2)
+
+    @patch("app.providers.services.time.sleep")
+    @patch("app.providers.services.session.get")
+    def test_rate_limit_does_not_wait_for_hours(self, mock_get, mock_sleep):
+        """A provider asking to wait for hours fails instead of hanging."""
+        limited = MagicMock()
+        limited.status_code = 429
+        limited.headers = {"Retry-After": "23406"}
+        limited.raise_for_status.side_effect = requests.exceptions.HTTPError(
+            response=limited,
+        )
+        mock_get.return_value = limited
+
+        with self.assertRaises(requests.exceptions.HTTPError):
+            services.api_request("TEST", "GET", "https://example.com/api")
+
+        mock_sleep.assert_not_called()
+        self.assertEqual(mock_get.call_count, 1)
+
     @patch("app.providers.igdb.cache.delete")
     def test_handle_error_igdb_unauthorized(
         self,
