@@ -1,0 +1,49 @@
+# Service blocks as deployed in stacks/isyrr/compose.yaml on Albert (Dockge stack isyrr), plus the named
+# volumes they use. Paths are Docker Desktop's view of C:\ (/mnt/host/c).
+#
+# Dockge can only see the stacks folder, so it can't build this repo. The image is built by hand from
+# this checkout and tagged yamtrack-fork:latest (see build.ps1); pull_policy: never keeps Dockge's
+# "Update" from trying to pull it from a registry.
+services:
+  yamtrack:
+    image: yamtrack-fork:latest
+    pull_policy: never
+    container_name: yamtrack
+    environment:
+      - TZ=${TZ}
+      - SECRET=${YAMTRACK_SECRET}
+      - REDIS_URL=redis://yamtrack-redis:6379
+      - URLS=https://yamtrack.tail7f8b44.ts.net
+    volumes:
+      - yamtrack-db:/yamtrack/db   # SQLite, so a named volume (SQLite and Windows bind mounts don't mix)
+    ports:
+      - 127.0.0.1:8102:8000
+    depends_on:
+      - yamtrack-redis
+    restart: unless-stopped
+
+  yamtrack-redis:
+    image: redis:8-alpine
+    container_name: yamtrack-redis
+    volumes:
+      - yamtrack-redis:/data
+    restart: unless-stopped
+
+  # Its own tailnet machine: https://yamtrack.<tailnet>.ts.net. The first start prints a login link in its logs.
+  ts-yamtrack:
+    image: tailscale/tailscale:latest
+    container_name: ts-yamtrack
+    environment:
+      - TS_HOSTNAME=yamtrack
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - ts-yamtrack-state:/var/lib/tailscale
+      - /mnt/host/c/Users/dylan/My_Data/Coding/Yamtrack/deploy-albert:/config:ro
+    restart: unless-stopped
+
+volumes:
+  yamtrack-db:
+  yamtrack-redis:
+  ts-yamtrack-state:

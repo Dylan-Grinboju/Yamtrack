@@ -1,0 +1,2 @@
+# Always LF: the files are built into a Linux image (CRLF breaks entrypoint.sh on Windows checkouts)
+* text=auto eol=lf
