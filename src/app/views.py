@@ -7,7 +7,6 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.cache import cache
-from django.core.paginator import Paginator
 from django.db import IntegrityError
 from django.db.models import Prefetch, prefetch_related_objects
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
@@ -16,8 +15,17 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from app import config, helpers, history_processor
+from app import (
+    config,
+    discovery,
+    episodes,
+    helpers,
+    history_processor,
+    insights,
+    library,
+)
 from app import home as home_helpers
+from app import metadata as item_metadata
 from app import statistics as stats
 from app.forms import EpisodeForm, ManualItemForm, get_form_class
 from app.models import (
@@ -31,8 +39,9 @@ from app.models import (
     Status,
     UserMessage,
 )
-from app.providers import igdb, manual, services, tmdb
+from app.providers import igdb, manual, omdb, services, tmdb
 from app.templatetags import app_tags
+from app.views_episodes import count_episodes, undo_message
 from events.models import Event
 from users.models import (
     DateFormatChoices,
@@ -211,31 +220,25 @@ def media_list(request, username, media_type):
 
     search_query = request.GET.get("search", "")
     page = request.GET.get("page", 1)
+    filters = library.ListFilters.from_request(request)
 
     # Prepare status filter for database query
     if not status_filter:
         status_filter = MediaStatusChoices.ALL
 
-    # Get media list with filters applied
-    media_queryset = BasicMedia.objects.get_media_list(
-        user=target_user,
-        media_type=media_type,
-        status_filter=status_filter,
-        sort_filter=sort_filter,
-        search=search_query,
-    )
-
-    # Paginate results
-    items_per_page = 32
-    paginator = Paginator(media_queryset, items_per_page)
-    media_page = paginator.get_page(page)
-
-    BasicMedia.objects.annotate_max_progress(
-        media_page.object_list,
+    # Get one page of the media list with filters applied
+    media_page = library.get_media_page(
+        target_user,
         media_type,
+        status_filter,
+        sort_filter,
+        search_query,
+        filters,
+        page=page,
     )
 
     context = {
+        **library.get_list_tools(request.user, target_user, media_type, filters),
         "media_type": media_type,
         "media_type_plural": app_tags.media_type_readable_plural(media_type).lower(),
         "media_list": media_page,
@@ -259,9 +262,9 @@ def media_list(request, username, media_type):
             if not media_page.object_list:
                 return HttpResponse(status=204)
             response = HttpResponse()
-            response["HX-Redirect"] = reverse(
-                "medialist", args=[target_user.username, media_type]
-            )
+            url = reverse("medialist", args=[target_user.username, media_type])
+            # status and sort are remembered preferences, the filters are not
+            response["HX-Redirect"] = url + filters.as_query()
             return response
         if layout == "grid":
             template_name = "app/components/media_grid_items.html"
@@ -276,11 +279,22 @@ def media_list(request, username, media_type):
 @require_GET
 def media_search(request):
     """Return the media search page."""
+    query = request.GET["q"]
+    if request.GET["media_type"] == "all":
+        # searching everything is not remembered as the last search type
+        return render(
+            request,
+            "app/search_all.html",
+            {
+                "sections": discovery.search_all(request, query),
+                "search_all": True,
+            },
+        )
+
     media_type = request.user.update_preference(
         "last_search_type",
         request.GET["media_type"],
     )
-    query = request.GET["q"]
     page = int(request.GET.get("page", 1))
     layout = request.GET.get("layout", "grid")
 
@@ -353,6 +367,7 @@ def media_details(request, source, media_type, media_id, title):  # noqa: ARG001
         helpers.refresh_item_image_if_missing(
             current_instance.item, media_metadata.get("image")
         )
+        item_metadata.apply_if_needed(current_instance.item, media_metadata)
 
     # Enrich related items with user tracking data
     if media_metadata.get("related"):
@@ -378,6 +393,10 @@ def media_details(request, source, media_type, media_id, title):  # noqa: ARG001
         "current_instance": current_instance,
         "watch_providers": watch_providers,
         "watch_provider_region": request.user.watch_provider_region,
+        "time_left": helpers.get_time_left(media_metadata, current_instance),
+        "ratings_imdb_id": (
+            media_metadata.get("imdb_id") if omdb.is_enabled() else None
+        ),
     }
     return render(request, "app/media_details.html", context)
 
@@ -408,6 +427,7 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
         helpers.refresh_item_image_if_missing(
             current_instance.item, season_metadata.get("image")
         )
+        item_metadata.apply_if_needed(current_instance.item, season_metadata)
 
     if source == Sources.MANUAL.value:
         season_metadata["episodes"] = manual.process_episodes(
@@ -419,6 +439,8 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
             season_metadata,
             episodes_in_db,
         )
+
+    episodes.annotate(season_metadata["episodes"])
 
     # Enrich related items with user tracking data
     if season_metadata.get("related"):
@@ -442,6 +464,7 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
             season_metadata.get("providers"), request.user.watch_provider_region
         ),
         "watch_provider_region": request.user.watch_provider_region,
+        "time_left": helpers.get_time_left(season_metadata, current_instance),
     }
     return render(request, "app/media_details.html", context)
 
@@ -512,6 +535,7 @@ def sync_metadata(request, source, media_type, media_id, season_number=None):
                 "image": metadata["image"],
             },
         )
+        item_metadata.apply(item, metadata)
         title = metadata["title"]
         if season_number:
             title += f" - Season {season_number}"
@@ -542,6 +566,12 @@ def sync_metadata(request, source, media_type, media_id, season_number=None):
                     episode_item = existing_episodes[episode_number]
                     episode_item.title = metadata["title"]
                     episode_item.image = episode_data["image"]
+                    episode_item.genres = item.genres
+                    episode_item.runtime_minutes = episode_data.get("runtime_minutes")
+                    episode_item.release_date = item_metadata.parse_release_date(
+                        episode_data.get("air_date"),
+                    )
+                    episode_item.metadata_synced_at = item.metadata_synced_at
                     episodes_to_update.append(episode_item)
                     episode_count += 1
 
@@ -554,7 +584,14 @@ def sync_metadata(request, source, media_type, media_id, season_number=None):
             if episodes_to_update:
                 updated_count = Item.objects.bulk_update(
                     episodes_to_update,
-                    ["title", "image"],
+                    [
+                        "title",
+                        "image",
+                        "genres",
+                        "runtime_minutes",
+                        "release_date",
+                        "metadata_synced_at",
+                    ],
                     batch_size=100,
                 )
                 logger.info(
@@ -673,6 +710,7 @@ def media_save(request):
                 "image": metadata["image"],
             },
         )
+        item_metadata.apply_if_needed(item, metadata)
         model = apps.get_model(app_label="app", model_name=media_type)
         instance = model(item=item, user=request.user)
 
@@ -738,44 +776,29 @@ def episode_save(request):
         logger.error("Form validation failed: %s", form.errors)
         return HttpResponseBadRequest("Invalid form data")
 
-    try:
-        related_season = Season.objects.get(
-            item__media_id=media_id,
-            item__source=source,
-            item__season_number=season_number,
-            item__episode_number=None,
-            user=request.user,
-        )
-    except Season.DoesNotExist:
-        tv_with_seasons_metadata = services.get_media_metadata(
-            "tv_with_seasons",
-            media_id,
-            source,
-            [season_number],
-        )
-        season_metadata = tv_with_seasons_metadata[f"season/{season_number}"]
+    related_season = episodes.get_or_create_season(
+        request.user,
+        media_id,
+        source,
+        season_number,
+    )
 
-        item, _ = Item.objects.get_or_create(
-            media_id=media_id,
-            source=Sources.TMDB.value,
-            media_type=MediaTypes.SEASON.value,
-            season_number=season_number,
-            defaults={
-                "title": tv_with_seasons_metadata["title"],
-                "image": season_metadata["image"],
-            },
-        )
-        related_season = Season.objects.create(
-            item=item,
-            user=request.user,
-            score=None,
-            status=Status.IN_PROGRESS.value,
-            notes="",
+    created = []
+    if request.POST.get("mark_previous"):
+        created = episodes.watch_previous(
+            related_season,
+            episode_number,
+            episodes.get_season_metadata(related_season),
         )
 
-        logger.info("%s did not exist, it was created successfully.", related_season)
+    created.append(
+        related_season.watch(episode_number, form.cleaned_data["end_date"]),
+    )
 
-    related_season.watch(episode_number, form.cleaned_data["end_date"])
+    text = f"Watched S{season_number:02d}E{episode_number:02d}"
+    if len(created) > 1:
+        text += f" and {count_episodes(len(created) - 1)} before it"
+    undo_message(request, text, created)
 
     return helpers.redirect_back(request)
 
@@ -998,6 +1021,17 @@ def statistics(request):
         status_distribution,
     )
     consumption_stats = stats.get_consumption_stats(user_media, media_count)
+    insight_data = insights.get_insights(
+        request.user,
+        user_media,
+        start_date,
+        end_date,
+    )
+
+    # genres, runtimes and people are fetched in the background
+    pending_metadata = item_metadata.pending_items().count()
+    if pending_metadata:
+        item_metadata.queue_sync()
 
     total = media_count["total"]
     in_progress_count = stats.get_status_total(
@@ -1021,6 +1055,10 @@ def statistics(request):
         "in_progress_count": in_progress_count,
         "rated_percent": rated_percent,
         "date_format_values": DateFormatChoices.values,
+        "insights": insight_data,
+        "range_query": stats.get_range_query(request),
+        "pending_metadata": pending_metadata,
+        "wrapup_year": timezone.localdate().year,
     }
 
     return render(request, "app/statistics.html", context)

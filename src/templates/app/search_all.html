@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load app_tags %}
+
+{% block title %}
+  Search - Yamtrack
+{% endblock title %}
+
+{% block content %}
+  <h2 class="text-2xl font-bold mb-8">Results for "{{ request.GET.q }}"</h2>
+
+  {% for section in sections %}
+    {% if section.results or section.error %}
+      <section class="mb-10">
+        <div class="flex items-baseline justify-between gap-x-4 mb-4">
+          <h3 class="text-xl font-bold">{{ section.media_type|media_type_readable_plural }}</h3>
+          {% if section.results %}
+            <a href="{% url 'search' %}?q={{ request.GET.q|urlencode }}&media_type={{ section.media_type }}"
+               class="text-sm text-indigo-400 hover:text-indigo-300 whitespace-nowrap">See all</a>
+          {% endif %}
+        </div>
+        {% if section.error %}
+          <p class="text-sm text-amber-300">Could not search this type: {{ section.error }}</p>
+        {% else %}
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
+            {% for result in section.results %}
+              {% include "app/components/media_card.html" with item=result.item title=result.item.title media=result.media %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+  {% empty %}
+    <p class="text-gray-400">No media types are enabled.</p>
+  {% endfor %}
+
+  {% if not sections|has_results %}
+    <div class="flex flex-col items-center justify-center py-32 px-4 bg-[#2a2f35] rounded-lg">
+      <div class="bg-[#39404b] rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+        {% include "app/icons/magnifying-glass.svg" with classes="w-8 h-8 text-gray-400" %}
+      </div>
+      <h3 class="text-xl font-semibold mb-2">No results found</h3>
+      <p class="text-gray-400 text-center max-w-md">
+        We couldn't find any matches for "{{ request.GET.q }}" in any media type.
+      </p>
+    </div>
+  {% endif %}
+{% endblock content %}

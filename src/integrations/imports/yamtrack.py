@@ -1,6 +1,7 @@
 import logging
 from collections import defaultdict
 from csv import DictReader
+from decimal import Decimal, InvalidOperation
 
 from django.apps import apps
 from django.conf import settings
@@ -15,6 +16,8 @@ from integrations.imports import helpers
 from integrations.imports.helpers import MediaImportError, MediaImportUnexpectedError
 
 logger = logging.getLogger(__name__)
+
+MAX_SCORE = 10
 
 
 def importer(file, user, mode):
@@ -152,6 +155,8 @@ class YamtrackImporter:
         )
 
         if form.is_valid():
+            if media_type == MediaTypes.EPISODE.value:
+                self._apply_episode_extras(form.instance, row)
             # Episodes have no progressed_at field, so their exported column is
             # blank; fall back to end_date (the watch date) so the activity
             # heatmap lands on the day watched instead of the import day.
@@ -163,6 +168,19 @@ class YamtrackImporter:
             error_msg = f"{row['title']} ({media_type}): {form.errors.as_json()}"
             self.warnings.append(error_msg)
             logger.error(error_msg)
+
+    def _apply_episode_extras(self, episode, row):
+        """Restore an episode's rating and skipped marker.
+
+        Both columns are missing from backups made before they existed.
+        """
+        episode.skipped = str(row.get("skipped", "")).lower() == "true"
+        try:
+            score = Decimal(str(row.get("score", "")).strip())
+        except InvalidOperation:
+            return
+        if 0 <= score <= MAX_SCORE:
+            episode.score = score
 
     def _handle_missing_metadata(self, row, media_type, season_number, episode_number):
         """Handle missing metadata by fetching from provider."""

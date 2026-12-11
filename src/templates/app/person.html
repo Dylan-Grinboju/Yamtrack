@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load app_tags %}
+
+{% block title %}
+  {{ person.name }} - Yamtrack
+{% endblock title %}
+
+{% block content %}
+  <div class="flex flex-col md:flex-row gap-8 md:gap-10 mb-10">
+    <div class="w-40 md:w-1/5 max-w-52 mx-auto md:mx-0 shrink-0">
+      <img alt="{{ person.name }}"
+           class="w-full rounded-lg shadow-lg bg-[#2a2f35] {% if person.image != IMG_NONE %}object-cover{% endif %}"
+           src="{{ person.image }}">
+    </div>
+
+    <div class="flex-1 min-w-0">
+      <p class="text-xs font-semibold text-gray-400 uppercase mb-1 text-center md:text-start">
+        {{ person.known_for|default:"Person" }}
+      </p>
+      <h1 class="text-3xl font-bold mb-3 text-center md:text-start">{{ person.name }}</h1>
+
+      <div class="flex flex-wrap justify-center md:justify-start gap-x-6 gap-y-1 text-sm text-gray-400 mb-4">
+        {% if person.birthday %}
+          <span>Born {{ person.birthday|iso_date_format:request.user }}</span>
+        {% endif %}
+        {% if person.deathday %}
+          <span>Died {{ person.deathday|iso_date_format:request.user }}</span>
+        {% endif %}
+        {% if person.place_of_birth %}<span>{{ person.place_of_birth }}</span>{% endif %}
+        {% for name, url in person.external_links.items %}
+          <a href="{{ url }}"
+             target="_blank"
+             class="text-indigo-400 hover:text-indigo-300">{{ name }}</a>
+        {% endfor %}
+      </div>
+
+      {% if person.biography %}
+        <div x-data="{ isExpanded: false, isClamped: false, checkClamp() { const element = this.$refs.bio; this.isClamped = element.scrollHeight > element.clientHeight; } }"
+             x-init="$nextTick(() => checkClamp())"
+             class="mb-4">
+          <p x-ref="bio"
+             :class="isExpanded ? '' : 'line-clamp-4'"
+             class="text-gray-300 text-pretty">{{ person.biography|linebreaksbr }}</p>
+          <button x-show="isClamped"
+                  @click="isExpanded = !isExpanded"
+                  class="text-indigo-400 hover:text-indigo-300 text-sm mt-2 cursor-pointer">
+            <span x-text="isExpanded ? 'Show less' : 'Read more'"></span>
+          </button>
+        </div>
+      {% endif %}
+
+      {# How much of their work the user has seen #}
+      <div class="flex flex-wrap gap-4">
+        {% for group in groups %}
+          <div class="bg-[#2a2f35] p-3 rounded-lg min-w-40">
+            <h3 class="text-xs font-semibold text-gray-400 mb-1 uppercase">{{ group.media_type|media_type_readable_plural }}</h3>
+            <p class="text-lg font-bold text-white">
+              {{ group.completed }} <span class="text-gray-400 text-sm font-normal">of {{ group.total }} completed</span>
+            </p>
+            <div class="w-full h-1.5 bg-gray-700 rounded-full mt-2 overflow-hidden">
+              <div class="h-full bg-indigo-500 rounded-full"
+                   style="width: {% widthratio group.completed group.total 100 %}%"></div>
+            </div>
+            {% if group.tracked > group.completed %}
+              <p class="text-xs text-gray-400 mt-1.5">{{ group.tracked }} in your tracker</p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="flex items-center justify-end gap-2 mb-4 text-sm">
+    <span class="text-gray-400">Sort:</span>
+    <a href="?sort=popular"
+       class="px-3 py-1.5 rounded-md transition-colors {% if sort != 'date' %}bg-indigo-600 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">Popular</a>
+    <a href="?sort=date"
+       class="px-3 py-1.5 rounded-md transition-colors {% if sort == 'date' %}bg-indigo-600 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">Newest</a>
+  </div>
+
+  {% for group in groups %}
+    <section class="mb-10">
+      <h2 class="text-xl font-bold mb-4">
+        {{ group.media_type|media_type_readable_plural }}
+        <span class="text-sm font-normal text-gray-400">({{ group.total }})</span>
+      </h2>
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
+        {% for result in group.results %}
+          <div>
+            {% include "app/components/media_card.html" with item=result.item title=result.item.title media=result.media %}
+            <p class="text-xs text-gray-400 mt-1.5 px-1 line-clamp-1"
+               title="{{ result.item.roles|join:', ' }}">
+              {% if result.item.year %}{{ result.item.year }}{% endif %}
+              {% if result.item.year and result.item.roles %}·{% endif %}
+              {{ result.item.roles|join:", " }}
+            </p>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% empty %}
+    <div class="flex flex-col items-center justify-center py-24 px-4 bg-[#2a2f35] rounded-lg">
+      <h3 class="text-xl font-semibold mb-2">No credits found</h3>
+      <p class="text-gray-400 text-center max-w-md">TMDB lists no movies or TV shows for {{ person.name }}.</p>
+    </div>
+  {% endfor %}
+{% endblock content %}

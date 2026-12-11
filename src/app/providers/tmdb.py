@@ -17,6 +17,51 @@ base_params = {
     "language": settings.TMDB_LANG,
 }
 
+TV_APPEND = "recommendations,external_ids,watch/providers,aggregate_credits,videos"
+# TMDB rejects a request with more than this many appended sub-requests
+MAX_APPENDS = 20
+# trailers in the configured language first, falling back to English
+VIDEO_LANGUAGES = ",".join(
+    dict.fromkeys([settings.TMDB_LANG.split("-")[0], "en", "null"]),
+)
+
+MAX_CAST = 30
+MAX_VIDEOS = 8
+MAX_TV_DIRECTORS = 3
+
+# crew jobs worth showing on a movie page, mapped to the label displayed
+MOVIE_CREW_JOBS = {
+    "Director": "Director",
+    "Screenplay": "Writer",
+    "Writer": "Writer",
+    "Story": "Writer",
+    "Novel": "Writer",
+    "Original Music Composer": "Composer",
+    "Director of Photography": "Cinematography",
+}
+TV_COMPOSER_JOB = "Original Music Composer"
+
+# genres TMDB uses for talk shows and news, left out of a person's credits
+TALK_GENRE_ID = 10767
+NEWS_GENRE_ID = 10763
+
+DISCOVER_TIMEOUT = 60 * 60 * 6  # 6 hours
+DISCOVER_CATEGORIES = {
+    MediaTypes.MOVIE.value: {
+        "trending": ("Trending", "trending/movie/week"),
+        "popular": ("Popular", "movie/popular"),
+        "upcoming": ("Upcoming", "movie/upcoming"),
+        "now_playing": ("In theaters", "movie/now_playing"),
+        "top_rated": ("Top rated", "movie/top_rated"),
+    },
+    MediaTypes.TV.value: {
+        "trending": ("Trending", "trending/tv/week"),
+        "popular": ("Popular", "tv/popular"),
+        "on_the_air": ("On the air", "tv/on_the_air"),
+        "top_rated": ("Top rated", "tv/top_rated"),
+    },
+}
+
 
 def handle_error(error):
     """Handle TMDB API errors."""
@@ -158,10 +203,17 @@ def movie(media_id):
 
     if data is None:
         url = f"{base_url}/movie/{media_id}"
-        appends = ["recommendations", "external_ids", "credits", "watch/providers"]
+        appends = [
+            "recommendations",
+            "external_ids",
+            "credits",
+            "watch/providers",
+            "videos",
+        ]
         params = {
             **base_params,
             "append_to_response": ",".join(appends),
+            "include_video_language": VIDEO_LANGUAGES,
         }
 
         try:
@@ -230,8 +282,12 @@ def movie(media_id):
                 "country": get_country(response["production_countries"]),
                 "languages": get_languages(response["spoken_languages"]),
             },
+            "runtime_minutes": response.get("runtime") or None,
             "cast": filtered_cast,
             "total_cast_count": len(cast),
+            "crew": get_movie_crew(response.get("credits", {}).get("crew", [])),
+            "videos": get_videos(response),
+            "imdb_id": response.get("external_ids", {}).get("imdb_id"),
             "related": {
                 collection_response.get("name", "collection"): collection_items,
                 "recommendations": get_related(
@@ -278,6 +334,7 @@ def enrich_season_with_tv_data(season_data, tv_data, media_id, season_number):
     season_data["tvdb_id"] = tv_data["tvdb_id"]
     season_data["external_links"] = tv_data["external_links"]
     season_data["genres"] = tv_data["genres"]
+    season_data["imdb_id"] = tv_data.get("imdb_id")
     if season_data["synopsis"] == "No synopsis available.":
         season_data["synopsis"] = tv_data["synopsis"]
     # seasons often have no poster of their own, use the show's instead
@@ -289,8 +346,9 @@ def enrich_season_with_tv_data(season_data, tv_data, media_id, season_number):
 def fetch_and_cache_seasons(media_id, season_numbers, tv_data):
     """Fetch uncached seasons from API and cache them."""
     url = f"{base_url}/tv/{media_id}"
-    base_append = "recommendations,external_ids,watch/providers"
-    max_seasons_per_request = 8
+    base_append = TV_APPEND
+    # every season costs two appends: its details and its watch providers
+    max_seasons_per_request = (MAX_APPENDS - len(base_append.split(","))) // 2
     fetched_tv_data = tv_data
     result_data = {}
 
@@ -306,6 +364,7 @@ def fetch_and_cache_seasons(media_id, season_numbers, tv_data):
         params = {
             **base_params,
             "append_to_response": f"{base_append},{append_text}",
+            "include_video_language": VIDEO_LANGUAGES,
         }
 
         try:
@@ -393,7 +452,8 @@ def tv(media_id):
         url = f"{base_url}/tv/{media_id}"
         params = {
             **base_params,
-            "append_to_response": "recommendations,external_ids,watch/providers",
+            "append_to_response": TV_APPEND,
+            "include_video_language": VIDEO_LANGUAGES,
         }
 
         try:
@@ -417,6 +477,8 @@ def process_tv(response):
     num_episodes = response["number_of_episodes"]
     next_episode = response.get("next_episode_to_air")
     last_episode = response.get("last_episode_to_air")
+    aggregate_credits = response.get("aggregate_credits", {})
+    cast = aggregate_credits.get("cast", [])
     return {
         "media_id": response["id"],
         "source": Sources.TMDB.value,
@@ -452,6 +514,12 @@ def process_tv(response):
                 MediaTypes.TV.value,
             ),
         },
+        "runtime_minutes": get_runtime_minutes_tv(response),
+        "cast": get_tv_cast(cast),
+        "total_cast_count": len(cast),
+        "crew": get_tv_crew(response, aggregate_credits.get("crew", [])),
+        "videos": get_videos(response),
+        "imdb_id": response.get("external_ids", {}).get("imdb_id"),
         "tvdb_id": response.get("external_ids", {}).get("tvdb_id"),
         "external_links": get_external_links(response.get("external_ids", {})),
         "last_episode_season": last_episode["season_number"] if last_episode else None,
@@ -478,6 +546,7 @@ def process_season(response, providers_response):
     avg_runtime = (
         get_readable_duration(sum(runtimes) / len(runtimes)) if runtimes else None
     )
+    runtime_minutes = round(sum(runtimes) / len(runtimes)) if runtimes else None
     total_runtime = get_readable_duration(total_runtime) if total_runtime else None
 
     return {
@@ -497,6 +566,7 @@ def process_season(response, providers_response):
             "runtime": avg_runtime,
             "total_runtime": total_runtime,
         },
+        "runtime_minutes": runtime_minutes,
         "episodes": response["episodes"],
         "providers": providers_response.get("results", {}),
     }
@@ -858,3 +928,218 @@ def tv_changes():
 def movie_changes():
     """Return changed movie ids from TMDB for the last days across all pages."""
     return get_changed_ids(MediaTypes.MOVIE.value)
+
+
+def get_videos(response):
+    """Return the YouTube videos of a movie or tv show, trailers first."""
+    videos = [
+        video
+        for video in response.get("videos", {}).get("results", [])
+        if video.get("site") == "YouTube" and video.get("key")
+    ]
+    type_order = {"Trailer": 0, "Teaser": 1}
+    videos.sort(
+        key=lambda video: (
+            type_order.get(video.get("type"), 2),
+            not video.get("official", False),
+        ),
+    )
+    return [
+        {
+            "key": video["key"],
+            "name": video.get("name") or video.get("type") or "Video",
+            "type": video.get("type") or "Video",
+            "image": f"https://i.ytimg.com/vi/{video['key']}/hqdefault.jpg",
+        }
+        for video in videos[:MAX_VIDEOS]
+    ]
+
+
+def _merge_crew(members):
+    """Merge (member, job) pairs into one entry per person, keeping the order."""
+    crew = {}
+    for member, job in members:
+        person_id = member.get("id")
+        if person_id not in crew:
+            crew[person_id] = {
+                "id": person_id,
+                "name": member.get("name"),
+                "image": get_image_url(member.get("profile_path")),
+                "jobs": [],
+            }
+        if job not in crew[person_id]["jobs"]:
+            crew[person_id]["jobs"].append(job)
+    return list(crew.values())
+
+
+def get_movie_crew(crew):
+    """Return the director, writers, composer and cinematographer of a movie."""
+    job_order = list(dict.fromkeys(MOVIE_CREW_JOBS.values()))
+    members = [
+        (member, MOVIE_CREW_JOBS[member["job"]])
+        for member in crew
+        if member.get("job") in MOVIE_CREW_JOBS
+    ]
+    members.sort(key=lambda pair: job_order.index(pair[1]))
+    return _merge_crew(members)
+
+
+def get_tv_cast(cast):
+    """Return the main cast of a tv show from its aggregate credits."""
+    return [
+        {
+            "id": member.get("id"),
+            "name": member.get("name"),
+            "character": (member.get("roles") or [{}])[0].get("character"),
+            "episode_count": member.get("total_episode_count"),
+            "image": get_image_url(member.get("profile_path")),
+        }
+        for member in cast[:MAX_CAST]
+    ]
+
+
+def get_tv_crew(response, crew):
+    """Return the creators, most frequent directors and composers of a tv show."""
+    members = [(creator, "Creator") for creator in response.get("created_by") or []]
+
+    directors = []
+    composers = []
+    for member in crew:
+        for job in member.get("jobs") or []:
+            if job.get("job") == "Director":
+                directors.append((job.get("episode_count") or 0, member))
+            elif job.get("job") == TV_COMPOSER_JOB:
+                composers.append(member)
+
+    directors.sort(key=lambda pair: pair[0], reverse=True)
+    members += [(member, "Director") for _, member in directors[:MAX_TV_DIRECTORS]]
+    members += [(member, "Composer") for member in composers[:2]]
+    return _merge_crew(members)
+
+
+def get_runtime_minutes_tv(response):
+    """Return the usual episode length of a tv show in minutes."""
+    if response.get("episode_run_time"):
+        return response["episode_run_time"][0]
+
+    # episode_run_time is empty for most recent shows
+    for key in ("last_episode_to_air", "next_episode_to_air"):
+        episode = response.get(key)
+        if episode and episode.get("runtime"):
+            return episode["runtime"]
+    return None
+
+
+def _person_credit(credit, role):
+    """Format one credit of a person's filmography."""
+    media_type = credit.get("media_type")
+    date = credit.get("release_date") or credit.get("first_air_date") or ""
+    return {
+        "media_id": credit["id"],
+        "source": Sources.TMDB.value,
+        "media_type": media_type,
+        "title": get_title(credit),
+        "image": get_image_url(credit.get("poster_path")),
+        "date": date,
+        "year": date[:4],
+        "roles": [role] if role else [],
+        "votes": credit.get("vote_count") or 0,
+        "episode_count": credit.get("episode_count"),
+    }
+
+
+def person(person_id):
+    """Return a person with their movie and tv credits."""
+    cache_key = f"{Sources.TMDB.value}_person_{person_id}"
+    data = cache.get(cache_key)
+
+    if data is None:
+        params = {
+            **base_params,
+            "append_to_response": "combined_credits,external_ids",
+        }
+        try:
+            response = services.api_request(
+                Sources.TMDB.value,
+                "GET",
+                f"{base_url}/person/{person_id}",
+                params=params,
+            )
+        except requests.exceptions.HTTPError as error:
+            handle_error(error)
+
+        combined = response.get("combined_credits", {})
+        by_title = {}
+        for kind in ("cast", "crew"):
+            for credit in combined.get(kind, []):
+                media_type = credit.get("media_type")
+                if media_type not in (MediaTypes.MOVIE.value, MediaTypes.TV.value):
+                    continue
+                genre_ids = credit.get("genre_ids") or []
+                if TALK_GENRE_ID in genre_ids or NEWS_GENRE_ID in genre_ids:
+                    continue
+
+                role = credit.get("character") if kind == "cast" else credit.get("job")
+                key = (media_type, credit["id"])
+                if key in by_title:
+                    if role and role not in by_title[key]["roles"]:
+                        by_title[key]["roles"].append(role)
+                    continue
+                by_title[key] = _person_credit(credit, role)
+                by_title[key]["kind"] = kind
+
+        links = {"TMDB": f"https://www.themoviedb.org/person/{person_id}"}
+        imdb_id = response.get("external_ids", {}).get("imdb_id")
+        if imdb_id:
+            links["IMDb"] = f"https://www.imdb.com/name/{imdb_id}/"
+
+        data = {
+            "id": response["id"],
+            "name": response["name"],
+            "image": get_image_url(response.get("profile_path")),
+            "biography": response.get("biography") or "",
+            "birthday": response.get("birthday"),
+            "deathday": response.get("deathday"),
+            "place_of_birth": response.get("place_of_birth"),
+            "known_for": response.get("known_for_department"),
+            "external_links": links,
+            "credits": list(by_title.values()),
+        }
+        cache.set(cache_key, data)
+
+    return data
+
+
+def discover(media_type, category, page=1):
+    """Return a page of a TMDB chart such as trending, popular or upcoming."""
+    _, endpoint = DISCOVER_CATEGORIES[media_type][category]
+    cache_key = f"discover_{Sources.TMDB.value}_{media_type}_{category}_{page}"
+    data = cache.get(cache_key)
+
+    if data is None:
+        try:
+            response = services.api_request(
+                Sources.TMDB.value,
+                "GET",
+                f"{base_url}/{endpoint}",
+                params={**base_params, "page": page},
+            )
+        except requests.exceptions.HTTPError as error:
+            handle_error(error)
+
+        results = [
+            {
+                "media_id": media["id"],
+                "source": Sources.TMDB.value,
+                "media_type": media_type,
+                "title": get_title(media),
+                "image": get_image_url(media.get("poster_path")),
+            }
+            for media in response["results"]
+        ]
+        # TMDB caps list endpoints at 500 pages of 20 results
+        total_results = min(response["total_results"], 500 * 20)
+        data = helpers.format_search_response(page, 20, total_results, results)
+        cache.set(cache_key, data, DISCOVER_TIMEOUT)
+
+    return data

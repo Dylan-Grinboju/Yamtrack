@@ -5,6 +5,18 @@
       x-data="{ trackOpen: false }"
       {% if forloop.last and media_list.has_next %} hx-get="{% url 'medialist' target_user.username media_type %}?page={{ media_list.next_page_number }}" hx-trigger="revealed threshold:200px" hx-swap="afterend" hx-include="#filter-form" hx-indicator="#loading-indicator" {% endif %}>
     <td class="p-2 relative">
+      {% if request.user == target_user %}
+        {# Selecting the row while bulk editing #}
+        <label x-cloak
+               x-show="bulk"
+               data-bulk-id="{{ media.id }}"
+               class="absolute inset-0 z-4 flex items-center justify-center bg-[#2a2f35] cursor-pointer">
+          <input type="checkbox"
+                 value="{{ media.id }}"
+                 x-model.number="selected"
+                 class="w-5 h-5 accent-indigo-500">
+        </label>
+      {% endif %}
       <img alt="{{ media.item }}"
            class="lazyload min-w-10 w-10 h-10 object-cover rounded-md {% if request.user == target_user %}parent-hover-tap:hidden{% endif %}"
            data-src="{{ media.item.image }}"
@@ -29,7 +41,7 @@
       {% endif %}
     </td>
     <td class="p-2 pe-8 font-medium">
-      <div class=" flex justify-between items-center">
+      <div class="flex justify-between items-center">
         <a href="{{ media.item|media_url }}"
            class="hover:text-indigo-400 transition-colors line-clamp-1">{{ media.item }}</a>
 

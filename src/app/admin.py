@@ -7,6 +7,7 @@ from django.contrib.admin.sites import AlreadyRegistered
 from app.models import (
     Episode,
     Item,
+    SavedView,
     UserMessage,
 )
 
@@ -45,6 +46,15 @@ class UserMessageAdmin(admin.ModelAdmin):
     list_filter = ["level", "shown_at"]
 
 
+@admin.register(SavedView)
+class SavedViewAdmin(admin.ModelAdmin):
+    """Custom admin for saved media list views."""
+
+    search_fields = ["name", "user__username"]
+    list_display = ["name", "media_type", "user", "created_at"]
+    list_filter = ["media_type"]
+
+
 class MediaAdmin(admin.ModelAdmin):
     """Custom admin for regular media model with search and filter options."""
 
@@ -58,7 +68,7 @@ class MediaAdmin(admin.ModelAdmin):
 
 # Auto-register remaining models
 app_models = apps.get_app_config("app").get_models()
-SpecialModels = ["Item", "Episode", "BasicMedia", "UserMessage"]
+SpecialModels = ["Item", "Episode", "BasicMedia", "UserMessage", "SavedView"]
 for model in app_models:
     if (
         not model.__name__.startswith("Historical")

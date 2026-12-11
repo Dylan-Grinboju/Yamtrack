@@ -129,6 +129,21 @@
                     </a>
                   </li>
 
+                  {% url 'discover' as discover_url %}
+                  <li>
+                    <a href="{{ discover_url }}"
+                       class="flex items-center space-x-3 px-4 py-2 rounded-md transition-colors duration-200 text-sm {% if request.path == discover_url %}text-white bg-[#2c3136]{% else %}text-gray-400 hover:text-white hover:bg-[#23272b]{% endif %}">
+                      {% if request.path|str_equals:discover_url %}
+                        {% include "app/icons/compass.svg" with classes="w-5 h-5 text-indigo-400 " %}
+
+                      {% else %}
+                        {% include "app/icons/compass.svg" with classes="w-5 h-5" %}
+
+                      {% endif %}
+                      <span>Discover</span>
+                    </a>
+                  </li>
+
                   {% url 'statistics' as statistics_url %}
                   <li>
                     <a href="{{ statistics_url }}"
@@ -256,7 +271,7 @@
                   <div class="relative w-full max-w-2xl">
                     <form method="get"
                           action="{% url 'search' %}"
-                          x-data=" { isOpen: false, selectedType: { display: '{{ search_type|media_type_readable_plural }}', value: '{{ search_type }}' }, mediaTypes: {% get_search_media_types user as search_types %}{{ search_types }}, getPlaceholder() { return `Search ${this.selectedType.display.toLowerCase()}...` } }">
+                          x-data=" { isOpen: false, selectedType: {% if search_all %}{ display: 'All', value: 'all' }{% else %}{ display: '{{ search_type|media_type_readable_plural }}', value: '{{ search_type }}' }{% endif %}, mediaTypes: {% get_search_media_types user as search_types %}{{ search_types }}, getPlaceholder() { return this.selectedType.value === 'all' ? 'Search everything...' : `Search ${this.selectedType.display.toLowerCase()}...` } }">
                       <div class="flex">
                         <div class="relative grow">
                           {# Search input #}

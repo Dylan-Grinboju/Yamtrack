@@ -87,6 +87,8 @@ class NotificationSettingsForm(forms.ModelForm):
             "notification_urls",
             "daily_digest_enabled",
             "release_notifications_enabled",
+            "binge_notifications_enabled",
+            "airing_soon_minutes",
         ]
         widgets = {
             "notification_urls": forms.Textarea(
@@ -97,6 +99,15 @@ class NotificationSettingsForm(forms.ModelForm):
                 },
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        """Let the advance notice be left out, which keeps it off."""
+        super().__init__(*args, **kwargs)
+        self.fields["airing_soon_minutes"].required = False
+
+    def clean_airing_soon_minutes(self):
+        """Treat an empty advance notice as disabled."""
+        return self.cleaned_data.get("airing_soon_minutes") or 0
 
     def clean_notification_urls(self):
         """Validate that each URL is a valid Apprise URL."""

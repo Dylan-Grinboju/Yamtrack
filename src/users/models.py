@@ -1,6 +1,7 @@
 import secrets
 
 from django.contrib.auth.models import AbstractUser
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django_celery_beat.models import PeriodicTask
 from django_celery_results.models import TaskResult
@@ -41,6 +42,9 @@ class MediaSortChoices(models.TextChoices):
     PROGRESS = "progress", "Progress"
     START_DATE = "start_date", "Start Date"
     END_DATE = "end_date", "End Date"
+    DATE_ADDED = "created_at", "Date Added"
+    RELEASE_DATE = "release_date", "Release Date"
+    TIME_LEFT = "time_left", "Time Left"
 
 
 class MediaStatusChoices(models.TextChoices):
@@ -410,6 +414,17 @@ class User(AbstractUser):
     daily_digest_enabled = models.BooleanField(
         default=True,
         help_text="Receive a daily digest of upcoming releases",
+    )
+    binge_notifications_enabled = models.BooleanField(
+        default=False,
+        help_text="Get notified when a season you have not caught up on "
+        "finishes airing",
+    )
+    airing_soon_minutes = models.PositiveIntegerField(
+        default=0,
+        validators=[MaxValueValidator(24 * 60)],
+        help_text="Get notified this many minutes before an episode airs "
+        "(0 to disable)",
     )
 
     # Integration settings

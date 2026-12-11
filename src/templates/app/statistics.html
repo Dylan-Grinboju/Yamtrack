@@ -7,10 +7,24 @@
 {% endblock title %}
 
 {% block content %}
-  <div class="mb-8">
-    <h1 class="text-3xl font-bold mb-2">Statistics</h1>
-    <p class="text-gray-400">Track your media consumption habits</p>
+  <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-bold mb-2">Statistics</h1>
+      <p class="text-gray-400">Track your media consumption habits</p>
+    </div>
+    <a href="{% url 'wrapup' wrapup_year %}"
+       class="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-lg transition-colors text-sm font-medium">
+      {% include "app/icons/sparkles.svg" with classes="w-4 h-4" %}
+      {{ wrapup_year }} wrap-up
+    </a>
   </div>
+
+  {% if pending_metadata %}
+    <div class="mb-8 flex items-center gap-3 px-4 py-3 bg-indigo-600/10 border border-indigo-500/30 rounded-lg text-sm text-indigo-200">
+      {% include "app/icons/info.svg" with classes="w-4 h-4 shrink-0" %}
+      <span>Fetching genres, runtimes and credits for {{ pending_metadata }} item{{ pending_metadata|pluralize }} in the background. Watch time, genre and people statistics fill in as it goes.</span>
+    </div>
+  {% endif %}
   <div x-data="dateRangePicker()" x-init="init()" class="relative mb-8">
     <!-- Trigger Button -->
     <button @click="toggleDropdown()"
@@ -170,7 +184,92 @@
       </div>
     {% endif %}
 
+    <!-- Watch Time Section -->
+    {% if insights.watch_time.total_hours %}
+      <div class="bg-[#2a2f35] rounded-lg p-6">
+        <h2 class="text-xl font-semibold mb-4">Time Spent</h2>
+        <div class="flex flex-wrap items-center gap-x-10 gap-y-4">
+          <div class="flex items-center gap-4">
+            <div class="bg-indigo-600/20 p-4 rounded-full">
+              {% include "app/icons/clock.svg" with classes="w-8 h-8 text-indigo-400" %}
+            </div>
+            <div>
+              <p class="text-3xl font-bold leading-tight">
+                {{ insights.watch_time.total_hours }} <span class="text-gray-500 text-lg">hours</span>
+              </p>
+              <p class="text-xs text-gray-400">about {{ insights.watch_time.total_days }} days watching and playing</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            {% for entry in insights.watch_time.by_type %}
+              <div class="bg-[#39404b] rounded-lg px-4 py-2 flex items-center gap-3">
+                <div class="shrink-0 {{ entry.media_type|media_color }}">{% icon entry.media_type False "w-5 h-5" %}</div>
+                <div>
+                  <p class="text-lg font-bold leading-tight">{{ entry.hours }}h</p>
+                  <p class="text-xs text-gray-400">{{ entry.label }}</p>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <!-- Activity by Month Section -->
+      <div class="bg-[#2a2f35] rounded-lg p-6">
+        <div class="flex items-center justify-between gap-4 mb-4">
+          <h2 class="text-xl font-semibold">By Month</h2>
+          {% include "app/components/chart_metric_toggle.html" with chart="month" %}
+        </div>
+        {% if insights.period_charts.month.titles.labels %}
+          <div class="h-80 flex justify-center items-center">
+            <canvas id="monthChart"></canvas>
+          </div>
+        {% else %}
+          <p class="text-gray-400 text-center py-16">Finish something with a date to see it here.</p>
+        {% endif %}
+      </div>
+
+      <!-- Activity by Year Section -->
+      <div class="bg-[#2a2f35] rounded-lg p-6">
+        <div class="flex items-center justify-between gap-4 mb-4">
+          <h2 class="text-xl font-semibold">By Year</h2>
+          {% include "app/components/chart_metric_toggle.html" with chart="year" %}
+        </div>
+        {% if insights.period_charts.year.titles.labels %}
+          <div class="h-80 flex justify-center items-center">
+            <canvas id="yearChart"></canvas>
+          </div>
+        {% else %}
+          <p class="text-gray-400 text-center py-16">Finish something with a date to see it here.</p>
+        {% endif %}
+      </div>
+
+      <!-- Genres Section -->
+      <div class="bg-[#2a2f35] rounded-lg p-6">
+        <h2 class="text-xl font-semibold mb-4">Genres</h2>
+        {% if insights.genre_chart.labels %}
+          <div class="h-96 flex justify-center items-center">
+            <canvas id="genreChart"></canvas>
+          </div>
+        {% else %}
+          <p class="text-gray-400 text-center py-16">No genres known yet for these titles.</p>
+        {% endif %}
+      </div>
+
+      <!-- Release Decade Section -->
+      <div class="bg-[#2a2f35] rounded-lg p-6">
+        <h2 class="text-xl font-semibold mb-4">Release Decade</h2>
+        {% if insights.decade_chart.labels %}
+          <div class="h-96 flex justify-center items-center">
+            <canvas id="decadeChart"></canvas>
+          </div>
+        {% else %}
+          <p class="text-gray-400 text-center py-16">No release dates known yet for these titles.</p>
+        {% endif %}
+      </div>
+
       <!-- Media Type Distribution Section -->
       <div class="bg-[#2a2f35] rounded-lg p-6">
         <h2 class="text-xl font-semibold mb-4">Media Type Distribution</h2>
@@ -250,6 +349,29 @@
       </div>
     </div>
 
+    <!-- Studios and People Section -->
+    {% if insights.top_lists %}
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
+        {% for top_list in insights.top_lists %}
+          <div class="bg-[#2a2f35] rounded-lg p-6">
+            <h2 class="text-xl font-semibold mb-4">Top {{ top_list.title }}</h2>
+            <ol class="space-y-1">
+              {% for entry in top_list.entries %}
+                <li>
+                  <a href="{% url 'statistics_items' %}?{{ top_list.param }}={{ entry.name|urlencode }}{% if range_query %}&{{ range_query }}{% endif %}"
+                     class="flex items-center gap-3 px-2 py-1.5 -mx-2 rounded-md hover:bg-[#39404b] transition-colors">
+                    <span class="w-5 text-xs text-gray-500 text-right">{{ forloop.counter }}</span>
+                    <span class="flex-1 text-sm text-gray-200 truncate">{{ entry.name }}</span>
+                    <span class="text-sm font-semibold text-indigo-300">{{ entry.count }}</span>
+                  </a>
+                </li>
+              {% endfor %}
+            </ol>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
     <!-- Top Rated Media Section -->
     <div class="bg-[#2a2f35] rounded-lg p-6">
       <h2 class="text-xl font-semibold mb-4">Top Rated Media</h2>
@@ -287,6 +409,10 @@
   {{ status_pie_chart_data|json_script:"status_pie_chart_data" }}
   {{ status_distribution|json_script:"status_distribution" }}
   {{ score_distribution|json_script:"score_distribution" }}
+  {{ insights.genre_chart|json_script:"genre_chart" }}
+  {{ insights.decade_chart|json_script:"decade_chart" }}
+  {{ insights.period_charts|json_script:"period_charts" }}
 
-  <script src="{% static 'js/statistics-charts.js' %}{% get_static_file_mtime 'js/statistics-charts.js' %}"></script>
+  <script src="{% static 'js/statistics-charts.js' %}{% get_static_file_mtime 'js/statistics-charts.js' %}"
+          data-items-url="{% url 'statistics_items' %}"></script>
 {% endblock js %}

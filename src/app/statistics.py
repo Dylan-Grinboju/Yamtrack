@@ -2,6 +2,7 @@ import calendar
 import datetime
 import logging
 from collections import defaultdict
+from urllib.parse import urlencode
 
 from dateutil.relativedelta import relativedelta
 from django.apps import apps
@@ -51,6 +52,17 @@ def parse_activity_date_range(request):
     return start_date, end_date
 
 
+def get_range_query(request):
+    """Return the date range of a request as a query string, to pass it on."""
+    return urlencode(
+        {
+            key: request.GET[key]
+            for key in ("start-date", "end-date")
+            if request.GET.get(key)
+        },
+    )
+
+
 def get_user_media(user, start_date, end_date):
     """Get all media items and their counts for a user within date range."""
     media_models = [
@@ -67,10 +79,12 @@ def get_user_media(user, start_date, end_date):
             # No date filtering for "All Time"
             base_episodes = Episode.objects.filter(
                 related_season__user=user,
+                skipped=False,
             )
         else:
             base_episodes = Episode.objects.filter(
                 related_season__user=user,
+                skipped=False,
                 end_date__range=(start_date, end_date),
             )
 
@@ -162,6 +176,8 @@ def get_media_type_distribution(media_count):
     # Format for Chart.js
     chart_data = {
         "labels": [],
+        # the media type behind each label, used by the chart drill-down
+        "keys": [],
         "datasets": [
             {
                 "data": [],
@@ -176,6 +192,7 @@ def get_media_type_distribution(media_count):
             # Format label with first letter capitalized
             label = app_tags.media_type_readable(media_type)
             chart_data["labels"].append(label)
+            chart_data["keys"].append(media_type)
             chart_data["datasets"][0]["data"].append(count)
             chart_data["datasets"][0]["backgroundColor"].append(
                 config.get_stats_color(media_type),
@@ -202,6 +219,7 @@ def get_status_distribution(user_media):
     # Format the response for charting
     return {
         "labels": [app_tags.media_type_readable(x) for x in distribution],
+        "keys": list(distribution),
         "datasets": [
             {
                 "label": status,
@@ -318,6 +336,7 @@ def get_score_distribution(user_media):
         "datasets": [
             {
                 "label": app_tags.media_type_readable(media_type),
+                "media_type": media_type,
                 "data": [distribution[media_type][score] for score in score_range],
                 "background_color": config.get_stats_color(media_type),
             }

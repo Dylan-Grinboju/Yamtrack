@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load app_tags %}
+
+{% block title %}
+  Statistics - Yamtrack
+{% endblock title %}
+
+{% block content %}
+  <div class="mb-8">
+    <a href="{% url 'statistics' %}{% if range_query %}?{{ range_query }}{% endif %}"
+       class="inline-flex items-center gap-1 text-sm text-indigo-400 hover:text-indigo-300 mb-3">
+      {% include "app/icons/chevron-left.svg" with classes="w-4 h-4" %}
+      Statistics
+    </a>
+    <h1 class="text-3xl font-bold mb-3">{{ total }} title{{ total|pluralize }}</h1>
+    <div class="flex flex-wrap gap-2">
+      {% for filter in description %}
+        <span class="px-3 py-1 bg-[#2a2f35] border border-gray-700 rounded-full text-sm">
+          <span class="text-gray-400">{{ filter.label }}</span>
+          <span class="font-medium text-white">{{ filter.value }}</span>
+        </span>
+      {% endfor %}
+      <span class="px-3 py-1 bg-[#2a2f35] border border-gray-700 rounded-full text-sm text-gray-300">
+        {% if start_date %}
+          {{ start_date|date_format:user }} – {{ end_date|date_format:user }}
+        {% else %}
+          All time
+        {% endif %}
+      </span>
+    </div>
+  </div>
+
+  {% if entries %}
+    <div class="media-grid">
+      {% for entry in entries %}
+        {% include "app/components/media_card.html" with media=entry.media item=entry.item title=entry.item from_grid=True %}
+      {% endfor %}
+    </div>
+    {% if total > entries|length %}
+      <p class="text-center text-sm text-gray-400 mt-6">Showing the first {{ entries|length }} of {{ total }}.</p>
+    {% endif %}
+  {% else %}
+    <div class="flex flex-col items-center justify-center py-24 px-4 bg-[#2a2f35] rounded-lg">
+      <h3 class="text-xl font-semibold mb-2">Nothing matches</h3>
+      <p class="text-gray-400 text-center max-w-md">No titles in this period match these filters.</p>
+    </div>
+  {% endif %}
+{% endblock content %}

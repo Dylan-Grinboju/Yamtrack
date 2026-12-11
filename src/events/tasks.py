@@ -27,7 +27,19 @@ def send_release_notifications():
     """Send notifications for recently released media."""
     logger.info("Starting recent release notification task")
 
+    # before the releases are marked as notified, which uses the same events
+    binge_result = notifications.send_binge_ready()
+    logger.info(binge_result)
+
     return notifications.send_releases()
+
+
+@shared_task(name="Send airing soon notifications")
+def send_airing_soon_notifications():
+    """Send notifications for episodes that air in a few minutes."""
+    logger.info("Starting airing soon notification task")
+
+    return notifications.send_airing_soon()
 
 
 @shared_task(name="Send daily digest")

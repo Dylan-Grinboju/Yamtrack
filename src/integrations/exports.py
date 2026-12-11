@@ -9,6 +9,18 @@ from app.models import Episode, Item, MediaTypes, Season
 
 logger = logging.getLogger(__name__)
 
+# Item columns that are derived from the provider and refetched after an
+# import, so they are left out of the backup file.
+ITEM_FIELDS_NOT_EXPORTED = (
+    "genres",
+    "release_date",
+    "runtime_minutes",
+    "country",
+    "studios",
+    "people",
+    "metadata_synced_at",
+)
+
 
 class Echo:
     """An object that implements just the write method of the file-like interface."""
@@ -25,7 +37,11 @@ def generate_rows(user):
 
     # Get fields
     fields = {
-        "item": get_model_fields(Item),
+        "item": [
+            field
+            for field in get_model_fields(Item)
+            if field not in ITEM_FIELDS_NOT_EXPORTED
+        ],
         "track": get_track_fields(),
     }
 

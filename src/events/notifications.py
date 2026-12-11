@@ -4,14 +4,24 @@ from datetime import UTC
 import apprise
 from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
 
-from app.models import TV, MediaTypes, Season
+from app.models import TV, Anime, MediaTypes, Season, Status
+from app.providers import services
 from app.templatetags import app_tags
 from events.models import INACTIVE_TRACKING_STATUSES, Event
 
 logger = logging.getLogger(__name__)
+
+RELEASE_WINDOW_MINUTES = 30
+# unwatched episodes a finished season needs before it counts as a binge
+BINGE_MIN_BACKLOG = 2
+BINGE_NOTIFIED_TIMEOUT = 60 * 60 * 6
+BINGE_STATUSES_IGNORED = (Status.DROPPED.value, Status.COMPLETED.value)
+AIRING_SOON_LAST_RUN_KEY = "airing_soon_last_run"
+AIRING_SOON_INTERVAL_MINUTES = 5
 
 
 def send_releases():
@@ -481,3 +491,205 @@ def send_user_notification(user, urls, title, body):
             )
     except Exception:
         logger.exception("Error sending notification to %s", user.username)
+
+
+def get_notification_urls(user):
+    """Return the Apprise URLs of a user."""
+    return [url.strip() for url in user.notification_urls.splitlines() if url.strip()]
+
+
+def is_season_finale(event):
+    """Return whether an event is the last episode of its season.
+
+    The calendar only knows the episodes a provider has announced, so for TV
+    the show metadata is asked whether more of the same season is coming.
+    """
+    if event.content_number is None:
+        return False
+
+    later_episodes = Event.objects.filter(
+        item=event.item,
+        content_number__gt=event.content_number,
+    )
+    if later_episodes.exists():
+        return False
+
+    if event.item.media_type == MediaTypes.SEASON.value:
+        try:
+            tv_metadata = services.get_media_metadata(
+                MediaTypes.TV.value,
+                event.item.media_id,
+                event.item.source,
+            )
+        except services.ProviderAPIError:
+            return False
+        return tv_metadata.get("next_episode_season") != event.item.season_number
+
+    return True
+
+
+def get_binge_backlog(user, event, excluded_item_ids):
+    """Return how many episodes of a finished season a user still has to watch.
+
+    None when the user does not follow it, dropped it or already finished it.
+    """
+    item = event.item
+    if item.id in excluded_item_ids:
+        return None
+
+    if item.media_type == MediaTypes.SEASON.value:
+        return _season_backlog(user, event, excluded_item_ids)
+
+    anime = Anime.objects.filter(user=user, item=item).order_by("-created_at").first()
+    if anime is None or anime.status in BINGE_STATUSES_IGNORED:
+        return None
+    return event.content_number - anime.progress
+
+
+def _season_backlog(user, event, excluded_item_ids):
+    """Return the episodes a user has left of a season of a show they follow."""
+    item = event.item
+    tv = (
+        TV.objects.filter(
+            user=user,
+            item__media_id=item.media_id,
+            item__source=item.source,
+        )
+        .select_related("item")
+        .first()
+    )
+    if (
+        tv is None
+        or tv.status == Status.DROPPED.value
+        or tv.item_id in excluded_item_ids
+    ):
+        return None
+
+    season = Season.objects.filter(user=user, item=item).first()
+    if season is None:
+        return event.content_number
+    if season.status in BINGE_STATUSES_IGNORED:
+        return None
+    watched = season.episodes.values("item__episode_number").distinct().count()
+    return event.content_number - watched
+
+
+def send_binge_ready():
+    """Notify users when a season they have fallen behind on finishes airing."""
+    now = timezone.now()
+    window_start = now - timezone.timedelta(minutes=RELEASE_WINDOW_MINUTES)
+
+    users = (
+        get_user_model()
+        .objects.filter(
+            ~Q(notification_urls=""),
+            binge_notifications_enabled=True,
+        )
+        .prefetch_related("notification_excluded_items")
+    )
+    if not users.exists():
+        return "No users with binge notifications enabled"
+
+    events = Event.objects.filter(
+        datetime__gte=window_start,
+        datetime__lte=now,
+        content_number__gte=BINGE_MIN_BACKLOG,
+        item__media_type__in=(MediaTypes.SEASON.value, MediaTypes.ANIME.value),
+    ).select_related("item")
+
+    finales = [
+        event
+        for event in events
+        if is_season_finale(event)
+        # only announce a finale once, whatever happens to the release flags
+        and cache.add(f"binge_notified_{event.id}", 1, BINGE_NOTIFIED_TIMEOUT)
+    ]
+    if not finales:
+        return "No seasons finished airing"
+
+    sent = 0
+    for user in users:
+        enabled_types = user.get_active_media_types()
+        excluded = set(user.notification_excluded_items.values_list("id", flat=True))
+        lines = []
+        for event in finales:
+            if event.item.media_type not in enabled_types:
+                continue
+            backlog = get_binge_backlog(user, event, excluded)
+            if backlog is None or backlog < BINGE_MIN_BACKLOG:
+                continue
+            title = event.item.title
+            if event.item.media_type == MediaTypes.SEASON.value:
+                title += f" S{event.item.season_number}"
+            lines.append(
+                f"  • {title}: all {event.content_number} episodes are out, "
+                f"{backlog} to watch",
+            )
+
+        urls = get_notification_urls(user)
+        if lines and urls:
+            send_user_notification(
+                user,
+                urls,
+                "🍿 YamTrack: Ready to Binge! 🍿",
+                "\n".join(lines),
+            )
+            sent += 1
+
+    return f"{len(finales)} finished seasons processed, {sent} users notified"
+
+
+def send_airing_soon():
+    """Notify users a chosen number of minutes before a release airs.
+
+    Each run covers the releases that entered a user's notice period since
+    the previous run, so nothing is announced twice or skipped between runs.
+    """
+    now = timezone.now()
+    interval = timezone.timedelta(minutes=AIRING_SOON_INTERVAL_MINUTES)
+    last_run = cache.get(AIRING_SOON_LAST_RUN_KEY) or now - interval
+    # after downtime, do not announce what has long since aired
+    last_run = max(last_run, now - timezone.timedelta(minutes=RELEASE_WINDOW_MINUTES))
+    cache.set(AIRING_SOON_LAST_RUN_KEY, now, None)
+
+    users = (
+        get_user_model()
+        .objects.filter(
+            ~Q(notification_urls=""),
+            airing_soon_minutes__gt=0,
+        )
+        .prefetch_related("notification_excluded_items")
+    )
+    lead_times = sorted({user.airing_soon_minutes for user in users})
+    if not lead_times:
+        return "No users with airing soon notifications enabled"
+
+    event_count = 0
+    for minutes in lead_times:
+        lead = timezone.timedelta(minutes=minutes)
+        queryset = Event.objects.filter(
+            datetime__gt=last_run + lead,
+            datetime__lte=now + lead,
+        ).select_related("item")
+        # releases without a known time of day cannot be announced in advance
+        target_events = {
+            (event.item.id, event.content_number): event
+            for event in queryset
+            if not event.is_sentinel_time
+        }
+        if not target_events:
+            continue
+
+        lead_users = users.filter(airing_soon_minutes=minutes)
+        user_releases = get_user_releases(
+            users=lead_users,
+            target_events=target_events,
+        )
+        deliver_notifications(
+            user_releases,
+            lead_users,
+            f"⏰ YamTrack: Airing in {minutes} minutes ⏰",
+        )
+        event_count += len(target_events)
+
+    return f"{event_count} upcoming releases processed"

@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% load static %}
+{% load app_tags %}
+
+{% block title %}
+  {{ wrapup.title }} wrap-up - Yamtrack
+{% endblock title %}
+
+{% block content %}
+  <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+      <p class="text-sm font-semibold text-indigo-400 uppercase tracking-wide mb-1">Wrap-up</p>
+      <h1 class="text-4xl font-bold">{{ wrapup.title }}</h1>
+    </div>
+    <div class="flex items-center gap-2">
+      {# Year selector #}
+      <div class="relative" x-data="{ open: false }">
+        <button type="button"
+                @click="open = !open"
+                class="flex items-center gap-2 px-4 py-2 bg-[#2a2f35] hover:bg-[#343a40] border border-gray-700 rounded-lg text-sm cursor-pointer">
+          {% include "app/icons/calendar.svg" with classes="w-4 h-4 text-indigo-400" %}
+          {{ wrapup.year }}
+          {% include "app/icons/chevron-down.svg" with classes="w-4 h-4" %}
+        </button>
+        <div x-cloak
+             x-show="open"
+             @click.outside="open = false"
+             class="absolute right-0 z-10 mt-2 py-1 w-32 max-h-64 overflow-y-auto bg-[#2a2f35] rounded-md shadow-lg border border-gray-700">
+          {% for period_year in periods.years %}
+            <a href="{% url 'wrapup' period_year %}"
+               class="block px-4 py-2 text-sm {% if period_year == wrapup.year %}bg-indigo-600 text-white{% else %}text-gray-300 hover:bg-[#39404b]{% endif %}">
+              {{ period_year }}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% if not wrapup.is_empty %}
+        <button type="button"
+                id="wrapup-share"
+                class="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium cursor-pointer">
+          {% include "app/icons/image.svg" with classes="w-4 h-4" %}
+          Share image
+        </button>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Months of the year #}
+  <div class="flex flex-wrap gap-2 mb-8">
+    <a href="{% url 'wrapup' wrapup.year %}"
+       class="px-3 py-1.5 text-sm rounded-md transition-colors {% if not wrapup.month %}bg-indigo-600 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">Whole year</a>
+    {% for period_month in periods.months %}
+      <a href="{% url 'wrapup' wrapup.year period_month.number %}"
+         class="px-3 py-1.5 text-sm rounded-md transition-colors {% if wrapup.month == period_month.number %}bg-indigo-600 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">
+        {{ period_month.name }}
+      </a>
+    {% endfor %}
+  </div>
+
+  {% if wrapup.is_empty %}
+    <div class="flex flex-col items-center justify-center py-24 px-4 bg-[#2a2f35] rounded-lg">
+      <div class="bg-[#39404b] rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+        {% include "app/icons/sparkles.svg" with classes="w-8 h-8 text-gray-400" %}
+      </div>
+      <h3 class="text-xl font-semibold mb-2">Nothing tracked in {{ wrapup.title }}</h3>
+      <p class="text-gray-400 text-center max-w-md">Entries with a start or end date in this period show up here.</p>
+    </div>
+  {% else %}
+    <div class="space-y-8">
+      {# Headline numbers #}
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="bg-linear-to-br from-indigo-600/30 to-[#2a2f35] rounded-lg p-6">
+          <p class="text-4xl font-bold">{{ wrapup.titles_finished }}</p>
+          <p class="text-sm text-gray-300 mt-1">title{{ wrapup.titles_finished|pluralize }} finished</p>
+          <p class="text-xs text-gray-400 mt-0.5">{{ wrapup.titles_tracked }} tracked</p>
+        </div>
+        <div class="bg-linear-to-br from-sky-600/30 to-[#2a2f35] rounded-lg p-6">
+          <p class="text-4xl font-bold">{{ wrapup.watch_time.total_hours }}</p>
+          <p class="text-sm text-gray-300 mt-1">hours watched and played</p>
+          <p class="text-xs text-gray-400 mt-0.5">about {{ wrapup.watch_time.total_days }} days</p>
+        </div>
+        <div class="bg-linear-to-br from-emerald-600/30 to-[#2a2f35] rounded-lg p-6">
+          <p class="text-4xl font-bold">{{ wrapup.episodes_watched }}</p>
+          <p class="text-sm text-gray-300 mt-1">episode{{ wrapup.episodes_watched|pluralize }} watched</p>
+        </div>
+        <div class="bg-linear-to-br from-yellow-600/30 to-[#2a2f35] rounded-lg p-6">
+          <p class="text-4xl font-bold">{{ wrapup.average_score|default:"–" }}</p>
+          <p class="text-sm text-gray-300 mt-1">average score</p>
+        </div>
+      </div>
+
+      {# Finished by media type and consumption #}
+      {% if wrapup.totals or wrapup.consumption %}
+        <div class="bg-[#2a2f35] rounded-lg p-6">
+          <h2 class="text-xl font-semibold mb-4">Totals</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {% for total in wrapup.totals %}
+              <a href="{% url 'statistics_items' %}?type={{ total.media_type }}&status=Completed&start-date={{ wrapup.start_date|date:'Y-m-d' }}&end-date={{ wrapup.end_date|date:'Y-m-d' }}"
+                 class="bg-[#39404b] hover:bg-[#454d5a] transition-colors rounded-lg p-4 flex items-center gap-3">
+                <div class="shrink-0 {{ total.media_type|media_color }}">{% icon total.media_type False "w-7 h-7" %}</div>
+                <div class="min-w-0">
+                  <p class="text-2xl font-bold leading-tight">{{ total.count }}</p>
+                  <p class="text-xs text-gray-400 truncate">{{ total.label }} finished</p>
+                </div>
+              </a>
+            {% endfor %}
+            {% for stat in wrapup.consumption %}
+              <div class="bg-[#39404b] rounded-lg p-4 flex items-center gap-3">
+                <div class="shrink-0 {{ stat.media_type|media_color }}">{% icon stat.media_type False "w-7 h-7" %}</div>
+                <div class="min-w-0">
+                  <p class="text-2xl font-bold leading-tight">{{ stat.value }}</p>
+                  <p class="text-xs text-gray-400 truncate" title="{{ stat.descriptor }}">{{ stat.descriptor }}</p>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {# First and last finished #}
+        {% if wrapup.first %}
+          <div class="bg-[#2a2f35] rounded-lg p-6">
+            <h2 class="text-xl font-semibold mb-4">First and Last</h2>
+            <div class="space-y-4">
+              {% include "app/components/wrapup_item.html" with card=wrapup.first label="First finished" %}
+              {% if wrapup.last %}
+                {% include "app/components/wrapup_item.html" with card=wrapup.last label="Last finished" %}
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+
+        {# Top genres #}
+        {% if wrapup.top_genres %}
+          <div class="bg-[#2a2f35] rounded-lg p-6">
+            <h2 class="text-xl font-semibold mb-4">Top Genres</h2>
+            <div class="space-y-3">
+              {% for genre in wrapup.top_genres %}
+                <a href="{% url 'statistics_items' %}?genre={{ genre.name|urlencode }}&start-date={{ wrapup.start_date|date:'Y-m-d' }}&end-date={{ wrapup.end_date|date:'Y-m-d' }}"
+                   class="block group">
+                  <div class="flex justify-between text-sm mb-1">
+                    <span class="text-gray-200 group-hover:text-indigo-300 transition-colors">{{ forloop.counter }}. {{ genre.name }}</span>
+                    <span class="text-gray-400">{{ genre.count }}</span>
+                  </div>
+                  <div class="w-full h-2 bg-gray-700 rounded-full overflow-hidden">
+                    <div class="h-full bg-violet-500 rounded-full"
+                         style="width: {{ genre.percent }}%"></div>
+                  </div>
+                </a>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        {# Busiest and quietest #}
+        {% if wrapup.best %}
+          <div class="bg-[#2a2f35] rounded-lg p-6">
+            <h2 class="text-xl font-semibold mb-4">
+              {% if wrapup.month %}
+                Busiest Day
+              {% else %}
+                Best and Worst Month
+              {% endif %}
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-[#39404b] rounded-lg p-4">
+                <p class="text-xs font-semibold text-emerald-400 uppercase mb-1">Busiest</p>
+                <p class="text-xl font-bold">{{ wrapup.best.label }}</p>
+                <p class="text-xs text-gray-400 mt-0.5">{{ wrapup.best.count }} episodes, movies and finished titles</p>
+              </div>
+              {% if wrapup.worst %}
+                <div class="bg-[#39404b] rounded-lg p-4">
+                  <p class="text-xs font-semibold text-amber-400 uppercase mb-1">Quietest</p>
+                  <p class="text-xl font-bold">{{ wrapup.worst.label }}</p>
+                  <p class="text-xs text-gray-400 mt-0.5">{{ wrapup.worst.count }} episodes, movies and finished titles</p>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+
+        {# Longest binge #}
+        {% if wrapup.binge %}
+          <div class="bg-[#2a2f35] rounded-lg p-6">
+            <h2 class="text-xl font-semibold mb-4">Longest Binge</h2>
+            <div class="flex items-center gap-4">
+              <a href="{{ wrapup.binge.item|media_url }}" class="shrink-0">
+                <img alt="{{ wrapup.binge.item.title }}"
+                     class="w-16 h-24 object-cover rounded shadow-md bg-[#3e454d]"
+                     src="{{ wrapup.binge.item.image }}">
+              </a>
+              <div class="min-w-0">
+                <p class="text-3xl font-bold">
+                  {{ wrapup.binge.count }} <span class="text-gray-500 text-lg">episodes in a day</span>
+                </p>
+                <a href="{{ wrapup.binge.item|media_url }}"
+                   class="text-sm text-gray-200 hover:text-indigo-400 line-clamp-1">{{ wrapup.binge.item.title }}</a>
+                <p class="text-xs text-gray-400 mt-0.5">
+                  {{ wrapup.binge.date|date:user.date_format }}
+                  {% if wrapup.binge.hours %}· about {{ wrapup.binge.hours }} hours{% endif %}
+                </p>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      {# Favourites #}
+      {% if wrapup.top_rated %}
+        <div class="bg-[#2a2f35] rounded-lg p-6">
+          <h2 class="text-xl font-semibold mb-4">Favourites</h2>
+          <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-4">
+            {% for card in wrapup.top_rated %}
+              <a href="{{ card.item|media_url }}" class="group relative">
+                <img alt="{{ card.item.title }}"
+                     class="lazyload w-full aspect-2/3 rounded-lg bg-[#3e454d] {% if card.item.image != IMG_NONE %}object-cover{% endif %}"
+                     data-src="{{ card.item.image }}"
+                     src="{{ IMG_NONE }}">
+                <div class="absolute top-2 right-2 bg-gray-900/90 text-white text-xs px-2 py-1 rounded-md flex items-center shadow-md">
+                  {% include "app/icons/star.svg" with classes="w-3.5 h-3.5 text-yellow-400 mr-1 fill-current" %}
+                  {{ card.score|floatformat:"-1" }}
+                </div>
+                <p class="text-xs text-gray-300 mt-1.5 line-clamp-1 group-hover:text-indigo-300"
+                   title="{{ card.item.title }}">{{ card.item.title }}</p>
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock content %}
+
+{% block js %}
+  {{ share|json_script:"wrapup_share" }}
+  <script src="{% static 'js/wrapup-share.js' %}{% get_static_file_mtime 'js/wrapup-share.js' %}"></script>
+{% endblock js %}

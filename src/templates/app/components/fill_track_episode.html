@@ -24,11 +24,13 @@
           <div>
             <h3 class="text-lg font-semibold mb-1 line-clamp-1">{{ episode_title }}</h3>
             <p class="text-sm text-gray-400">Episode {{ episode.episode_number }}</p>
-            {% if episode.history %}
-              {% if episode.history|length == 1 %}
+            {% if episode.skipped %}
+              <p class="text-sm text-gray-400 mt-1">Skipped</p>
+            {% elif episode.history %}
+              {% if episode.watches|length == 1 %}
                 <p class="text-sm text-gray-400 mt-1">Watched once</p>
               {% else %}
-                <p class="text-sm text-gray-400 mt-1">Watched {{ episode.history|length }} times</p>
+                <p class="text-sm text-gray-400 mt-1">Watched {{ episode.watches|length }} times</p>
               {% endif %}
             {% else %}
               <p class="text-sm text-gray-400 mt-1">Not watched yet</p>
@@ -45,7 +47,9 @@
             {% for entry in episode.history %}
               <div class="flex items-center justify-between bg-[#343a40] rounded-md p-3 border border-gray-600">
                 <div class="text-sm text-white">
-                  {% if entry.end_date %}
+                  {% if entry.skipped %}
+                    Skipped
+                  {% elif entry.end_date %}
                     {{ entry.end_date|datetime_format:request.user }}
                   {% else %}
                     No date provided
@@ -105,8 +109,31 @@
                  x-model="inputDateTime">
         </div>
 
+        {# Catch up on the episodes before this one #}
+        {% if episode.earlier_unwatched %}
+          <label class="mt-4 flex items-start gap-2 text-sm text-gray-300 cursor-pointer">
+            <input type="checkbox"
+                   name="mark_previous"
+                   value="1"
+                   class="mt-0.5 w-4 h-4 accent-indigo-500">
+            <span>Also mark the {{ episode.earlier_unwatched }} earlier unwatched episode{{ episode.earlier_unwatched|pluralize }} as watched</span>
+          </label>
+        {% endif %}
+
         {# Submit Area #}
         <div class="mt-6 flex items-center justify-end gap-3">
+          {% if episode.earlier_unwatched is not None and not episode.history %}
+            {# Skipping counts towards progress without counting as a watch #}
+            <button type="button"
+                    hx-post="{% url 'episodes_bulk' %}?next={{ request.path }}"
+                    hx-vals='{"action": "skip", "episode_numbers": "{{ episode.episode_number }}"}'
+                    hx-swap="none"
+                    class="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white rounded-md transition duration-300 cursor-pointer font-medium flex items-center gap-2"
+                    title="Mark as skipped: counts towards progress, not towards watch time">
+              {% include "app/icons/skip-forward.svg" with classes="w-4 h-4" %}
+              Skip
+            </button>
+          {% endif %}
           <div class="relative inline-flex shadow-sm rounded-md"
                @click.outside="dropdownOpen = false">
 

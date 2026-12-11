@@ -1,5 +1,63 @@
+// The drill-down page that lists the titles behind a chart segment
+const statisticsItemsUrl = document.currentScript
+  ? document.currentScript.dataset.itemsUrl
+  : null;
+
 document.addEventListener("DOMContentLoaded", function () {
   Chart.register(ChartDataLabels);
+
+  // Open the titles behind a chart segment, keeping the selected date range
+  function drillDown(params) {
+    if (!statisticsItemsUrl) {
+      return;
+    }
+    const current = new URLSearchParams(window.location.search);
+    const target = new URLSearchParams();
+    ["start-date", "end-date"].forEach((key) => {
+      if (current.get(key)) {
+        target.set(key, current.get(key));
+      }
+    });
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        target.set(key, value);
+      }
+    });
+    window.location.href = `${statisticsItemsUrl}?${target.toString()}`;
+  }
+
+  // Make the segments of a chart clickable. resolve() receives the dataset
+  // and the index of the clicked segment and returns the drill-down params.
+  function clickable(options, resolve) {
+    const hit = (event, chart) =>
+      chart.getElementsAtEventForMode(
+        event,
+        "nearest",
+        { intersect: true },
+        false
+      )[0];
+    options.onClick = (event, _elements, chart) => {
+      const element = hit(event, chart);
+      if (element) {
+        drillDown(
+          resolve(chart.data.datasets[element.datasetIndex], element.index)
+        );
+      }
+    };
+    options.onHover = (event, _elements, chart) => {
+      chart.canvas.style.cursor = hit(event, chart) ? "pointer" : "default";
+    };
+    return options;
+  }
+
+  // Bar chart options that can be changed without touching the shared config
+  function barOptions() {
+    return {
+      ...barChartConfig,
+      scales: JSON.parse(JSON.stringify(barChartConfig.scales)),
+      plugins: { ...barChartConfig.plugins },
+    };
+  }
 
   // Custom external tooltip for bar charts
   function customBarTooltip(context) {
@@ -71,7 +129,7 @@ document.addEventListener("DOMContentLoaded", function () {
         '<tr class="total-row">' +
         "<td>Total:</td>" +
         '<td style="text-align:right;font-weight:bold;">' +
-        stackTotal +
+        Math.round(stackTotal * 10) / 10 +
         "</td>" +
         "</tr>";
 
@@ -261,6 +319,7 @@ document.addEventListener("DOMContentLoaded", function () {
       datasets: chartData.datasets
         .map((dataset) => ({
           label: dataset.label,
+          mediaType: dataset.media_type,
           data: dataset.data,
           backgroundColor: dataset.background_color,
           borderColor: "rgba(255, 255, 255, 0.1)",
@@ -294,7 +353,9 @@ document.addEventListener("DOMContentLoaded", function () {
       "mediaTypeChart",
       "pie",
       mediaTypeData,
-      pieChartConfig
+      clickable({ ...pieChartConfig }, (_dataset, index) => ({
+        type: mediaTypeData.keys[index],
+      }))
     );
   }
 
@@ -308,7 +369,9 @@ document.addEventListener("DOMContentLoaded", function () {
       "statusChart",
       "pie",
       statusPieData,
-      pieChartConfig
+      clickable({ ...pieChartConfig }, (_dataset, index) => ({
+        status: statusPieData.labels[index],
+      }))
     );
   }
 
@@ -322,7 +385,10 @@ document.addEventListener("DOMContentLoaded", function () {
       "statusStackedChart",
       "bar",
       processBarData(statusData),
-      barChartConfig
+      clickable(barOptions(), (dataset, index) => ({
+        type: statusData.keys[index],
+        status: dataset.label,
+      }))
     );
   }
 
@@ -370,7 +436,81 @@ document.addEventListener("DOMContentLoaded", function () {
       "scoreStackedChart",
       "bar",
       processBarData(scoreData),
-      scoreChartOptions
+      clickable(scoreChartOptions, (dataset, index) => ({
+        type: dataset.mediaType,
+        score: scoreData.labels[index],
+      }))
     );
+  }
+
+  // Create Genre Chart (horizontal, most common genre first)
+  const genreElement = document.getElementById("genre_chart");
+  if (genreElement) {
+    const genreData = JSON.parse(genreElement.textContent);
+    const genreOptions = barOptions();
+    genreOptions.indexAxis = "y";
+    genreOptions.scales.x.ticks.precision = 0;
+    initializeChartIfExists(
+      "genreChart",
+      "bar",
+      processBarData(genreData),
+      clickable(genreOptions, (dataset, index) => ({
+        type: dataset.mediaType,
+        genre: genreData.keys[index],
+      }))
+    );
+  }
+
+  // Create Release Decade Chart
+  const decadeElement = document.getElementById("decade_chart");
+  if (decadeElement) {
+    const decadeData = JSON.parse(decadeElement.textContent);
+    initializeChartIfExists(
+      "decadeChart",
+      "bar",
+      processBarData(decadeData),
+      clickable(barOptions(), (dataset, index) => ({
+        type: dataset.mediaType,
+        decade: decadeData.keys[index],
+      }))
+    );
+  }
+
+  // Create the per month and per year charts, each switchable between the
+  // number of titles finished and the hours spent
+  const periodElement = document.getElementById("period_charts");
+  if (periodElement) {
+    const periodData = JSON.parse(periodElement.textContent);
+    const periodCharts = {};
+
+    ["month", "year"].forEach((period) => {
+      const options = barOptions();
+      const chart = initializeChartIfExists(
+        `${period}Chart`,
+        "bar",
+        processBarData(periodData[period].titles),
+        clickable(options, (dataset, index) => ({
+          type: dataset.mediaType,
+          [period]: periodData[period].titles.keys[index],
+        }))
+      );
+      if (chart) {
+        periodCharts[period] = chart;
+      }
+    });
+
+    document.querySelectorAll("[data-chart-metric]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const [period, metric] = button.dataset.chartMetric.split(":");
+        const chart = periodCharts[period];
+        if (chart) {
+          chart.data = processBarData(periodData[period][metric]);
+          // whole numbers for titles, fractions of an hour are fine
+          chart.options.scales.y.ticks.precision =
+            metric === "titles" ? 0 : undefined;
+          chart.update();
+        }
+      });
+    });
   }
 });

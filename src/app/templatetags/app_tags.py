@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlencode
 
 from django import template
 from django.conf import settings
@@ -198,7 +199,7 @@ def get_search_media_types(user):
     enabled_types = user.get_enabled_media_types()
 
     # Filter and format the types for search
-    return [
+    search_types = [
         {
             "display": media_type_readable_plural(media_type),
             "value": media_type,
@@ -206,6 +207,9 @@ def get_search_media_types(user):
         for media_type in enabled_types
         if media_type != MediaTypes.SEASON.value
     ]
+    # searches every enabled type at once
+    search_types.append({"display": "All", "value": "all"})
+    return search_types
 
 
 @register.simple_tag
@@ -495,6 +499,10 @@ def media_section_count(
     count = 0
     if media.get("cast"):
         count += 1
+    if media.get("crew"):
+        count += 1
+    if media.get("videos") or media.get("screenshots"):
+        count += 1
     related = media.get("related") or {}
     count += sum(1 for related_items in related.values() if related_items)
     if len(user_medias) > 1:
@@ -531,3 +539,34 @@ def seconds_to_duration(seconds):
     if minutes >= 45:  # noqa: PLR2004
         return f"{hours + 1}h"
     return f"{hours}h" if minutes < 15 else f"{hours}h 30m"  # noqa: PLR2004
+
+
+HOURS_ONLY_FROM = 10
+
+
+@register.filter
+def duration_estimate(minutes):
+    """Return minutes as a short duration such as "45m", "3h 20m" or "12h"."""
+    if not minutes:
+        return ""
+    minutes = int(minutes)
+    hours, remainder = divmod(minutes, 60)
+    if hours >= HOURS_ONLY_FROM:
+        return f"{round(minutes / 60)}h"
+    if hours and remainder:
+        return f"{hours}h {remainder}m"
+    if hours:
+        return f"{hours}h"
+    return f"{remainder}m"
+
+
+@register.filter
+def querystring(params):
+    """Return a dict of query params as an encoded query string."""
+    return urlencode(params or {})
+
+
+@register.filter
+def has_results(sections):
+    """Return whether any section of a cross-type search found something."""
+    return any(section["results"] or section["error"] for section in sections)

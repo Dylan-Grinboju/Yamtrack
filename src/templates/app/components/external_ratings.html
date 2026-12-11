@@ -1,0 +1,30 @@
+{% if ratings.imdb %}
+  <a href="{{ ratings.imdb.url }}"
+     target="_blank"
+     class="bg-[#2a2f35] p-3 rounded-lg w-30 hover:bg-[#343a40] transition-colors">
+    <h3 class="text-xs font-semibold text-gray-400 mb-1 text-center">IMDB</h3>
+    <div class="flex items-center justify-center">
+      {% include "app/icons/star.svg" with classes="w-5 h-5 mr-1.5 text-amber-400 fill-amber-400" %}
+      <span class="text-lg font-bold text-white">{{ ratings.imdb.score }}</span><span class="text-gray-400 ml-0.5 text-sm">/10</span>
+    </div>
+    <p class="text-xs text-gray-400 mt-0.5 text-center">{{ ratings.imdb.votes }} votes</p>
+  </a>
+{% endif %}
+{% if ratings.rotten_tomatoes %}
+  <div class="bg-[#2a2f35] p-3 rounded-lg w-30">
+    <h3 class="text-xs font-semibold text-gray-400 mb-1 text-center">TOMATOES</h3>
+    <div class="flex items-center justify-center">
+      <span class="text-lg font-bold text-white">{{ ratings.rotten_tomatoes }}</span>
+    </div>
+    <p class="text-xs text-gray-400 mt-0.5 text-center">critics</p>
+  </div>
+{% endif %}
+{% if ratings.metacritic %}
+  <div class="bg-[#2a2f35] p-3 rounded-lg w-30">
+    <h3 class="text-xs font-semibold text-gray-400 mb-1 text-center">METACRITIC</h3>
+    <div class="flex items-center justify-center">
+      <span class="text-lg font-bold text-white">{{ ratings.metacritic }}</span><span class="text-gray-400 ml-0.5 text-sm">/100</span>
+    </div>
+    <p class="text-xs text-gray-400 mt-0.5 text-center">metascore</p>
+  </div>
+{% endif %}

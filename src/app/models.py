@@ -83,6 +83,16 @@ class Item(CalendarTriggerMixin, models.Model):
     season_number = models.PositiveIntegerField(null=True, blank=True)
     episode_number = models.PositiveIntegerField(null=True, blank=True)
 
+    # Provider metadata persisted for filtering, sorting and statistics.
+    # Filled in by app.metadata, either inline or by the background sync task.
+    genres = models.JSONField(default=list, blank=True)
+    release_date = models.DateField(null=True, blank=True)
+    runtime_minutes = models.PositiveIntegerField(null=True, blank=True)
+    country = models.CharField(max_length=100, blank=True, default="")
+    studios = models.JSONField(default=list, blank=True)
+    people = models.JSONField(default=list, blank=True)
+    metadata_synced_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         """Meta options for the model."""
 
@@ -1578,15 +1588,38 @@ class Season(Media):
         """Create or add a repeat to an episode of the season."""
         item = self.get_episode_item(episode_number)
 
+        # watching an episode that was marked as skipped replaces the marker
+        skipped = Episode.objects.filter(related_season=self, item=item, skipped=True)
+        score = skipped.values_list("score", flat=True).first()
+        skipped.delete()
+
         episode = Episode.objects.create(
             related_season=self,
             item=item,
             end_date=end_date,
+            score=score,
         )
         logger.info(
             "%s created successfully.",
             episode,
         )
+        return episode
+
+    def skip(self, episode_number):
+        """Mark an episode as skipped, unless it was already watched."""
+        item = self.get_episode_item(episode_number)
+
+        if Episode.objects.filter(related_season=self, item=item).exists():
+            return None
+
+        episode = Episode.objects.create(
+            related_season=self,
+            item=item,
+            end_date=None,
+            skipped=True,
+        )
+        logger.info("%s marked as skipped.", episode)
+        return episode
 
     def decrease_progress(self):
         """Unwatch the current episode of the season."""
@@ -1720,9 +1753,13 @@ class Season(Media):
                 [self.item.season_number],
             )
 
+        from app import metadata  # noqa: PLC0415 (metadata imports the models)
+
         image = settings.IMG_NONE
+        extra_fields = {}
         for episode in season_metadata["episodes"]:
             if episode["episode_number"] == int(episode_number):
+                extra_fields = metadata.episode_fields(episode)
                 if episode.get("still_path"):
                     image = (
                         f"https://image.tmdb.org/t/p/original{episode['still_path']}"
@@ -1743,6 +1780,9 @@ class Season(Media):
             defaults={
                 "title": self.item.title,
                 "image": image,
+                "genres": self.item.genres,
+                "metadata_synced_at": timezone.now(),
+                **extra_fields,
             },
         )
 
@@ -1754,7 +1794,7 @@ class Episode(models.Model):
 
     history = HistoricalRecords(
         cascade_delete_history=True,
-        excluded_fields=["item", "related_season", "created_at"],
+        excluded_fields=["item", "related_season", "created_at", "score"],
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1765,6 +1805,20 @@ class Episode(models.Model):
         related_name="episodes",
     )
     end_date = models.DateTimeField(null=True, blank=True)
+    score = models.DecimalField(
+        null=True,
+        blank=True,
+        max_digits=3,
+        decimal_places=1,
+        validators=[
+            DecimalValidator(3, 1),
+            MinValueValidator(0),
+            MaxValueValidator(10),
+        ],
+    )
+    # A skipped episode counts towards progress and completion, but not
+    # towards watch time, activity or the number of times it was watched.
+    skipped = models.BooleanField(default=False)
 
     class Meta:
         """Meta options for the model."""
@@ -1931,3 +1985,32 @@ class BoardGame(Media):
     """Model for board games."""
 
     tracker = FieldTracker()
+
+
+class SavedView(models.Model):
+    """A named combination of media list filters and sort order."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_views",
+    )
+    media_type = models.CharField(max_length=10, choices=MediaTypes)
+    name = models.CharField(max_length=50)
+    params = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        """Meta options for the model."""
+
+        ordering = ["name"]
+        constraints = [
+            UniqueConstraint(
+                fields=["user", "media_type", "name"],
+                name="%(app_label)s_savedview_unique_name",
+            ),
+        ]
+
+    def __str__(self):
+        """Return the name of the view."""
+        return f"{self.name} ({self.media_type})"

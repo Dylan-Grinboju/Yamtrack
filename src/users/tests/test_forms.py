@@ -26,6 +26,8 @@ class NotificationSettingsFormTests(TestCase):
                 "notification_urls",
                 "daily_digest_enabled",
                 "release_notifications_enabled",
+                "binge_notifications_enabled",
+                "airing_soon_minutes",
             ],
         )
 

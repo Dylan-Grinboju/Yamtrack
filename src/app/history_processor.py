@@ -281,7 +281,8 @@ def _episode_changes(record, info):
     """
     episode_number = info["episode_number"]
     if record.history_type == "+":
-        description = f"Watched episode {episode_number}"
+        verb = "Skipped" if getattr(record, "skipped", False) else "Watched"
+        description = f"{verb} episode {episode_number}"
         return [{"description": description, "field": "end_date"}]
     description = f"Updated episode {episode_number}"
     return [{"description": description, "field": "progress"}]

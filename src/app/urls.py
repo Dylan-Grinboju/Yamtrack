@@ -1,6 +1,13 @@
 from django.urls import path, register_converter
 
-from app import converters, views
+from app import (
+    converters,
+    views,
+    views_discovery,
+    views_episodes,
+    views_insights,
+    views_library,
+)
 
 register_converter(converters.MediaTypeChecker, "media_type")
 register_converter(converters.SourceChecker, "source")
@@ -91,6 +98,49 @@ urlpatterns = [
         name="search_parent_season",
     ),
     path("statistics", views.statistics, name="statistics"),
+    path(
+        "statistics/items",
+        views_insights.statistics_items,
+        name="statistics_items",
+    ),
+    path("wrapup", views_insights.wrapup, name="wrapup"),
+    path("wrapup/<int:year>", views_insights.wrapup, name="wrapup"),
+    path("wrapup/<int:year>/<int:month>", views_insights.wrapup, name="wrapup"),
+    path("discover", views_discovery.discover, name="discover"),
+    path(
+        "person/<source:source>/<int:person_id>/<str:name>",
+        views_discovery.person_details,
+        name="person_details",
+    ),
+    path(
+        "ratings/<str:imdb_id>",
+        views_discovery.external_ratings,
+        name="external_ratings",
+    ),
+    path(
+        "pick/random/<media_type:media_type>",
+        views_discovery.random_pick,
+        name="random_pick",
+    ),
+    path("rate", views_library.rate_queue, name="rate_queue"),
+    path(
+        "library/bulk_edit/<media_type:media_type>",
+        views_library.bulk_edit,
+        name="bulk_edit",
+    ),
+    path(
+        "saved_views/save/<media_type:media_type>",
+        views_library.saved_view_save,
+        name="saved_view_save",
+    ),
+    path(
+        "saved_views/delete/<int:view_id>",
+        views_library.saved_view_delete,
+        name="saved_view_delete",
+    ),
+    path("episode_score", views_episodes.episode_score, name="episode_score"),
+    path("episodes_bulk", views_episodes.episodes_bulk, name="episodes_bulk"),
+    path("episodes_undo", views_episodes.episodes_undo, name="episodes_undo"),
     path("journal", views.journal, name="journal"),
     path("serviceworker.js", views.service_worker, name="service_worker"),
 ]

@@ -1,0 +1,16 @@
+{% load app_tags %}
+<div class="flex items-center gap-4">
+  <a href="{{ card.item|media_url }}" class="shrink-0">
+    <img alt="{{ card.item.title }}"
+         class="w-14 h-20 object-cover rounded shadow-md bg-[#3e454d]"
+         src="{{ card.item.image }}">
+  </a>
+  <div class="min-w-0">
+    <p class="text-xs font-semibold text-gray-400 uppercase">{{ label }}</p>
+    <a href="{{ card.item|media_url }}"
+       class="font-semibold text-white hover:text-indigo-400 line-clamp-1">{{ card.item.title }}</a>
+    <p class="text-xs text-gray-400 mt-0.5">
+      {{ card.media_type|media_type_readable }} · {{ card.date|date_format:user }}
+    </p>
+  </div>
+</div>

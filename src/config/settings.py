@@ -402,6 +402,16 @@ IGDB_SECRET = config(
 )
 IGDB_NSFW = config("IGDB_NSFW", default=False, cast=bool)
 
+# Optional, shows IMDb, Rotten Tomatoes and Metacritic ratings on details pages
+# Free key at https://www.omdbapi.com/apikey.aspx
+OMDB_API = config(
+    "OMDB_API",
+    default=secret(
+        "OMDB_API_FILE",
+        "",
+    ),
+)
+
 # BoardGameGeek API Token - Register at https://boardgamegeek.com/using_the_xml_api
 BGG_API_TOKEN = config(
     "BGG_API_TOKEN",
@@ -576,6 +586,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "Send release notifications",
         "schedule": 60 * 10,  # every 10 minutes
     },
+    "send_airing_soon_notifications": {
+        "task": "Send airing soon notifications",
+        "schedule": 60 * 5,  # every 5 minutes
+    },
     "send_daily_digest": {
         "task": "Send daily digest",
         "schedule": crontab(hour=DAILY_DIGEST_HOUR, minute=0),
@@ -583,6 +597,10 @@ CELERY_BEAT_SCHEDULE = {
     "cleanup_user_messages": {
         "task": "Cleanup user messages",
         "schedule": 60 * 60 * 24,  # every 24 hours
+    },
+    "sync_item_metadata": {
+        "task": "Sync item metadata",
+        "schedule": 60 * 60,  # every hour
     },
 }
 

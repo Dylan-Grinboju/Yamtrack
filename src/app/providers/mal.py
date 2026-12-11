@@ -12,6 +12,21 @@ from app.providers import services
 
 logger = logging.getLogger(__name__)
 base_url = "https://api.myanimelist.net/v2"
+DISCOVER_TIMEOUT = 60 * 60 * 6  # 6 hours
+DISCOVER_CATEGORIES = {
+    MediaTypes.ANIME.value: {
+        "airing": "Top airing",
+        "upcoming": "Upcoming",
+        "bypopularity": "Popular",
+        "all": "Top rated",
+    },
+    MediaTypes.MANGA.value: {
+        "bypopularity": "Popular",
+        "all": "Top rated",
+        "manga": "Top manga",
+        "novels": "Top novels",
+    },
+}
 base_fields = "title,main_picture,media_type,start_date,end_date,synopsis,status,genres,mean,num_scoring_users,recommendations"  # noqa: E501
 
 
@@ -139,6 +154,11 @@ def anime(media_id):
                 "broadcast": get_broadcast(response),
                 "source": get_source(response),
             },
+            "runtime_minutes": (
+                round(response["average_episode_duration"] / 60) or None
+                if response.get("average_episode_duration")
+                else None
+            ),
             "related": {
                 "related_anime": get_related(
                     response.get("related_anime"),
@@ -396,3 +416,49 @@ def get_related(related_medias, media_type):
             for media in related_medias
         ]
     return []
+
+
+def discover(media_type, category, page=1):
+    """Return a page of a MyAnimeList ranking."""
+    cache_key = f"discover_{Sources.MAL.value}_{media_type}_{category}_{page}"
+    data = cache.get(cache_key)
+
+    if data is None:
+        params = {
+            "ranking_type": category,
+            "limit": settings.PER_PAGE,
+            "offset": (page - 1) * settings.PER_PAGE,
+        }
+        if settings.MAL_NSFW:
+            params["nsfw"] = "true"
+
+        try:
+            response = services.api_request(
+                Sources.MAL.value,
+                "GET",
+                f"{base_url}/{media_type}/ranking",
+                params=params,
+                headers={"X-MAL-CLIENT-ID": settings.MAL_API},
+            )
+        except requests.exceptions.HTTPError as error:
+            response = handle_error(error)
+
+        results = [
+            {
+                "media_id": media["node"]["id"],
+                "source": Sources.MAL.value,
+                "media_type": media_type,
+                "title": media["node"]["title"],
+                "image": get_image_url(media["node"]),
+            }
+            for media in response["data"]
+        ]
+        data = helpers.format_search_response(
+            page,
+            settings.PER_PAGE,
+            settings.PER_PAGE * 10,
+            results,
+        )
+        cache.set(cache_key, data, DISCOVER_TIMEOUT)
+
+    return data

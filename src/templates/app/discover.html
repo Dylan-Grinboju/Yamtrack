@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load app_tags %}
+
+{% block title %}
+  Discover - Yamtrack
+{% endblock title %}
+
+{% block content %}
+  <div class="mb-6">
+    <h1 class="text-3xl font-bold mb-2">Discover</h1>
+    <p class="text-gray-400">What is trending, popular and coming up</p>
+  </div>
+
+  {% if not charts %}
+    <div class="flex flex-col items-center justify-center py-24 px-4 bg-[#2a2f35] rounded-lg">
+      <h3 class="text-xl font-semibold mb-2">Nothing to browse</h3>
+      <p class="text-gray-400 text-center max-w-md">
+        Charts are available for movies, TV shows, anime, manga and games. Enable one of them in the sidebar settings.
+      </p>
+    </div>
+  {% else %}
+    {# Media types #}
+    <nav class="flex gap-x-6 overflow-x-auto scrollbar-hide border-b border-[#2c3136] mb-4">
+      {% for chart_type in charts %}
+        <a href="?type={{ chart_type }}"
+           class="pb-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors duration-200 {% if chart_type == media_type %}text-white border-indigo-500{% else %}text-gray-400 border-transparent hover:text-white{% endif %}">
+          {{ chart_type|media_type_readable_plural }}
+        </a>
+      {% endfor %}
+    </nav>
+
+    {# Charts of the selected type #}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div class="flex flex-wrap gap-2">
+        {% for key, label in categories.items %}
+          <a href="?type={{ media_type }}&category={{ key }}"
+             class="px-3 py-1.5 text-sm rounded-md transition-colors duration-200 {% if key == category %}bg-indigo-600 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">
+            {{ label }}
+          </a>
+        {% endfor %}
+      </div>
+
+      {# Random pick from the user's own Planning list #}
+      <div class="relative" x-data="{ open: false }">
+        <button type="button"
+                @click="open = !open"
+                class="flex items-center gap-2 px-3 py-1.5 text-sm rounded-md bg-[#39404b] hover:bg-[#454d5a] transition-colors cursor-pointer">
+          {% include "app/icons/dice.svg" with classes="w-4 h-4" %}
+          Random from Planning
+          {% include "app/icons/chevron-down.svg" with classes="w-4 h-4" %}
+        </button>
+        <div x-cloak
+             x-show="open"
+             @click.outside="open = false"
+             class="absolute right-0 z-10 mt-2 py-1 w-48 bg-[#39404b] rounded-md shadow-lg border border-gray-700">
+          {% for random_type in random_types %}
+            <a href="{% url 'random_pick' random_type %}?next={{ request.get_full_path|urlencode }}"
+               class="block px-4 py-2 text-sm text-gray-300 hover:bg-[#454d5a] hover:text-white">
+              {{ random_type|media_type_readable_plural }}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {% if data.results %}
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
+        {% for result in data.results %}
+          {% include "app/components/media_card.html" with item=result.item title=result.item.title media=result.media %}
+        {% endfor %}
+      </div>
+      {% with base_query="type="|add:media_type|add:"&category="|add:category %}
+        {% include "app/components/pagination.html" with data=data base_query=base_query %}
+      {% endwith %}
+    {% else %}
+      <div class="flex flex-col items-center justify-center py-24 px-4 bg-[#2a2f35] rounded-lg">
+        <h3 class="text-xl font-semibold mb-2">Nothing here right now</h3>
+        <p class="text-gray-400 text-center max-w-md">The provider returned no titles for {{ category_label|lower }}.</p>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock content %}

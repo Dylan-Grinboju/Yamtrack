@@ -1,0 +1,13 @@
+<div class="flex rounded-md overflow-hidden border border-gray-700 text-xs"
+     x-data="{ metric: 'titles' }">
+  <button type="button"
+          data-chart-metric="{{ chart }}:titles"
+          @click="metric = 'titles'"
+          :class="metric === 'titles' ? 'bg-indigo-600 text-white' : 'bg-[#39404b] text-gray-300 hover:bg-[#454d5a]'"
+          class="px-3 py-1.5 cursor-pointer transition-colors">Finished</button>
+  <button type="button"
+          data-chart-metric="{{ chart }}:hours"
+          @click="metric = 'hours'"
+          :class="metric === 'hours' ? 'bg-indigo-600 text-white' : 'bg-[#39404b] text-gray-300 hover:bg-[#454d5a]'"
+          class="px-3 py-1.5 cursor-pointer transition-colors">Hours</button>
+</div>

@@ -1,0 +1,9 @@
+<span data-undo>{{ text }}</span>
+<form hx-post="{% url 'episodes_undo' %}?next={{ request.GET.next|urlencode }}"
+      hx-swap="none"
+      class="inline ml-2">
+  {% csrf_token %}
+  {% for episode_id in episode_ids %}<input type="hidden" name="episode_ids" value="{{ episode_id }}">{% endfor %}
+  <button type="submit"
+          class="underline underline-offset-2 font-semibold hover:opacity-80 cursor-pointer">Undo</button>
+</form>

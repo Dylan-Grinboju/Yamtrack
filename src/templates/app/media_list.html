@@ -13,7 +13,18 @@
     {{ media_type|media_type_readable_plural }}
   </h1>
 
-  <div x-data="{ sort: '{{ current_sort }}', status: '{{ current_status }}', layout: '{{ current_layout }}', search: '{{ request.GET.search|default:'' }}', statusLabels: {
+  {% if pending_metadata %}
+    <div class="mb-6 flex items-center gap-3 px-4 py-3 bg-indigo-600/10 border border-indigo-500/30 rounded-lg text-sm text-indigo-200">
+      {% include "app/icons/info.svg" with classes="w-4 h-4 shrink-0" %}
+      <span>Genres and release dates are still being fetched for part of your library, so the genre and year filters may miss some titles for now.</span>
+    </div>
+  {% endif %}
+
+  <div x-data="{ sort: '{{ current_sort }}', status: '{{ current_status }}', layout: '{{ current_layout }}', search: '{{ request.GET.search|default:''|escapejs }}', genre: '{{ filters.genre|escapejs }}', year: '{{ filters.year|escapejs }}', unrated: {{ filters.unrated|yesno:'true,false' }}, bulk: false, selected: [],
+    get filterCount() { return (this.genre ? 1 : 0) + (this.year ? 1 : 0) + (this.unrated ? 1 : 0) },
+    get query() { const params = new URLSearchParams(); if (this.search) params.set('search', this.search); if (this.status !== 'All') params.set('status', this.status); params.set('sort', this.sort); if (this.genre) params.set('genre', this.genre); if (this.year) params.set('year', this.year); if (this.unrated) params.set('unrated', '1'); return params.toString() },
+    selectPage() { this.selected = [...document.querySelectorAll('[data-bulk-id]')].map((element) => Number(element.dataset.bulkId)) },
+    statusLabels: {
     {% for value, label in status_choices %}
       '{{ value }}': '{{ label }}'
       {% if not forloop.last %},{% endif %}
@@ -33,6 +44,7 @@
       <input type="hidden" name="status" x-model="status">
       <input type="hidden" name="search" x-model="search">
       <input type="hidden" name="layout" x-model="layout">
+      {# genre, year and unrated are form-associated controls in the filter menu #}
     </form>
 
     <div class="flex flex-col md:flex-row gap-4 mb-6">
@@ -121,14 +133,165 @@
           </div>
         </div>
 
+        <!-- Filter by genre, year and rating -->
+        <div class="relative" x-data="{ open: false }">
+          <button class="flex items-center px-4 py-2 rounded-md transition-colors cursor-pointer"
+                  :class="filterCount ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-[#39404b] hover:bg-[#454d5a]'"
+                  @click="open = !open"
+                  type="button">
+            {% include "app/icons/horizontal-sliders.svg" with classes="w-4 h-4 mr-2" %}
+            <span>Filters</span>
+            <span x-cloak
+                  x-show="filterCount"
+                  class="ml-2 px-1.5 rounded-full bg-white/20 text-xs"
+                  x-text="filterCount"></span>
+          </button>
+
+          <div class="absolute right-0 md:left-0 md:right-auto z-10 mt-2 p-4 w-64 bg-[#39404b] rounded-md shadow-lg border border-gray-700 space-y-3"
+               x-cloak
+               x-show="open"
+               @click.outside="open = false">
+            <label class="block text-xs text-gray-400">
+              Genre
+              <select name="genre"
+                      form="filter-form"
+                      x-model="genre"
+                      hx-get="{% url 'medialist' target_user.username media_type %}"
+                      hx-trigger="change"
+                      {% if media_list %} hx-target="{{ layout_class }}" {% else %} hx-target="#empty_list" {% endif %}
+                      hx-include="#filter-form"
+                      hx-indicator="#loading-indicator"
+                      class="block w-full mt-1 py-2 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600">
+                <option value="">Any genre</option>
+                {% for genre in facets.genres %}<option value="{{ genre }}">{{ genre }}</option>{% endfor %}
+              </select>
+            </label>
+            <label class="block text-xs text-gray-400">
+              Released
+              <select name="year"
+                      form="filter-form"
+                      x-model="year"
+                      hx-get="{% url 'medialist' target_user.username media_type %}"
+                      hx-trigger="change"
+                      {% if media_list %} hx-target="{{ layout_class }}" {% else %} hx-target="#empty_list" {% endif %}
+                      hx-include="#filter-form"
+                      hx-indicator="#loading-indicator"
+                      class="block w-full mt-1 py-2 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600">
+                <option value="">Any time</option>
+                {% for decade in facets.decades %}<option value="{{ decade }}">{{ decade }}</option>{% endfor %}
+                {% if filters.year and filters.year not in facets.decades %}
+                  <option value="{{ filters.year }}">{{ filters.year }}</option>
+                {% endif %}
+              </select>
+            </label>
+            <label class="flex items-center gap-2 text-sm text-gray-200 cursor-pointer">
+              <input type="checkbox"
+                     name="unrated"
+                     value="1"
+                     form="filter-form"
+                     x-model="unrated"
+                     hx-get="{% url 'medialist' target_user.username media_type %}"
+                     hx-trigger="change"
+                     {% if media_list %} hx-target="{{ layout_class }}" {% else %} hx-target="#empty_list" {% endif %}
+                     hx-include="#filter-form"
+                     hx-indicator="#loading-indicator"
+                     class="w-4 h-4 accent-indigo-500">
+              Only unrated
+            </label>
+            <a href="{% url 'medialist' target_user.username media_type %}"
+               x-show="filterCount"
+               class="block text-xs text-indigo-300 hover:text-indigo-200">Clear filters</a>
+          </div>
+        </div>
+
+        {% if request.user == target_user %}
+          <!-- Saved views -->
+          <div class="relative" x-data="{ open: false }">
+            <button class="flex items-center px-3 py-2 bg-[#39404b] rounded-md hover:bg-[#454d5a] transition-colors cursor-pointer h-full"
+                    title="Saved views"
+                    @click="open = !open"
+                    type="button">{% include "app/icons/bookmark.svg" with classes="w-5 h-5" %}</button>
+
+            <div class="absolute right-0 z-10 mt-2 py-2 w-64 bg-[#39404b] rounded-md shadow-lg border border-gray-700"
+                 x-cloak
+                 x-show="open"
+                 @click.outside="open = false">
+              {% for saved_view in saved_views %}
+                <div class="flex items-center hover:bg-[#454d5a]">
+                  <a href="{% url 'medialist' target_user.username media_type %}?{{ saved_view.params|querystring }}"
+                     class="flex-1 px-4 py-2 text-sm text-gray-200 truncate"
+                     title="{{ saved_view.name }}">{{ saved_view.name }}</a>
+                  <form method="post"
+                        action="{% url 'saved_view_delete' saved_view.id %}?next={{ request.get_full_path|urlencode }}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            title="Delete this view"
+                            class="px-3 py-2 text-gray-400 hover:text-red-400 cursor-pointer">
+                      {% include "app/icons/x.svg" with classes="w-4 h-4" %}
+                    </button>
+                  </form>
+                </div>
+              {% empty %}
+                <p class="px-4 py-2 text-xs text-gray-400">
+                  Save the current status, sort, search and filters to come back to them in one click.
+                </p>
+              {% endfor %}
+              <form method="post"
+                    action="{% url 'saved_view_save' media_type %}"
+                    class="flex gap-2 px-3 pt-2 mt-1 border-t border-gray-600">
+                {% csrf_token %}
+                <input type="hidden" name="status" :value="status === 'All' ? '' : status">
+                <input type="hidden" name="sort" :value="sort">
+                <input type="hidden" name="search" :value="search">
+                <input type="hidden" name="genre" :value="genre">
+                <input type="hidden" name="year" :value="year">
+                <input type="hidden" name="unrated" :value="unrated ? '1' : ''">
+                <input type="text"
+                       name="name"
+                       required
+                       maxlength="50"
+                       placeholder="Name this view"
+                       class="flex-1 min-w-0 py-1.5 px-2 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600 focus:outline-none focus:ring-2 focus:ring-[#4a9eff]">
+                <button type="submit"
+                        class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm rounded-md cursor-pointer">
+                  Save
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Random pick, rate queue and bulk edit -->
+          <div class="flex rounded-md overflow-hidden border border-gray-700">
+            <a :href="`{% url 'random_pick' media_type %}?${query}&next={{ request.path|urlencode }}`"
+               class="p-2 bg-[#39404b] hover:bg-[#454d5a] cursor-pointer"
+               title="Random pick (from Planning unless a status is selected)">
+              {% include "app/icons/dice.svg" with classes="w-5 h-5" %}
+            </a>
+            {% if media_type != MediaTypes.SEASON.value %}
+              <a href="{% url 'rate_queue' %}?type={{ media_type }}"
+                 class="p-2 bg-[#39404b] hover:bg-[#454d5a] cursor-pointer"
+                 title="Rate finished {{ media_type_plural }} that have no score">
+                {% include "app/icons/star.svg" with classes="w-5 h-5" %}
+              </a>
+            {% endif %}
+            <button type="button"
+                    @click="bulk = !bulk; selected = []"
+                    :class="bulk ? 'bg-indigo-600 text-white' : 'bg-[#39404b] hover:bg-[#454d5a]'"
+                    class="p-2 cursor-pointer"
+                    title="Select several entries to edit at once">
+              {% include "app/icons/checkmark.svg" with classes="w-5 h-5" %}
+            </button>
+          </div>
+        {% endif %}
+
         <!-- Layout Toggle -->
         <div class="flex rounded-md overflow-hidden border border-gray-700">
-          <a :href="`{% url 'medialist' target_user.username media_type %}?${search ? 'search=' + search + '&' : ''}${status !== 'all' ? 'status=' + status + '&' : ''}${sort !== 'score' ? 'sort=' + sort + '&' : ''}layout=grid`"
+          <a :href="`{% url 'medialist' target_user.username media_type %}?${query}&layout=grid`"
              class="p-2 cursor-pointer"
              :class="layout === 'grid' ? 'bg-indigo-600 text-white' : 'bg-[#39404b] hover:bg-[#454d5a]'"
              title="Grid View"
              @click="layout = 'grid'">{% include "app/icons/four-square.svg" with classes="w-5 h-5" %}</a>
-          <a :href="`{% url 'medialist' target_user.username media_type %}?${search ? 'search=' + search + '&' : ''}${status !== 'all' ? 'status=' + status + '&' : ''}${sort !== 'score' ? 'sort=' + sort + '&' : ''}layout=table`"
+          <a :href="`{% url 'medialist' target_user.username media_type %}?${query}&layout=table`"
              class="p-2 cursor-pointer"
              :class="layout === 'table' ? 'bg-indigo-600 text-white' : 'bg-[#39404b] hover:bg-[#454d5a]'"
              title="Table View"
@@ -136,6 +299,83 @@
         </div>
       </div>
     </div>
+
+    {% if request.user == target_user %}
+      {# Bulk edit bar: one change for every selected entry #}
+      <form id="bulk-form"
+            x-cloak
+            x-show="bulk"
+            class="sticky top-20 z-5 bg-[#343a40] border border-gray-600 rounded-lg p-4 mb-6 shadow-xl flex flex-wrap items-end gap-3">
+        {% csrf_token %}
+        <template x-for="id in selected" :key="id">
+          <input type="hidden" name="instance_ids" :value="id">
+        </template>
+
+        <div class="flex items-center gap-2 text-sm mr-2">
+          <span class="font-semibold text-white"
+                x-text="`${selected.length} selected`"></span>
+          <button type="button"
+                  @click="selectPage()"
+                  class="px-2.5 py-1 rounded-md bg-[#454d5a] hover:bg-[#525b69] text-gray-200 cursor-pointer">
+            All loaded
+          </button>
+          <button type="button"
+                  @click="selected = []"
+                  class="px-2.5 py-1 rounded-md bg-[#454d5a] hover:bg-[#525b69] text-gray-200 cursor-pointer">
+            None
+          </button>
+        </div>
+
+        <div class="flex items-end gap-2">
+          <label class="text-xs text-gray-400">
+            Status
+            <select name="status_value"
+                    class="block mt-1 py-2 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600">
+              {% for value, label in bulk_statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+          <button type="button"
+                  :disabled="!selected.length"
+                  hx-post="{% url 'bulk_edit' media_type %}?next={{ request.get_full_path|urlencode }}"
+                  hx-vals='{"action": "status"}'
+                  hx-swap="none"
+                  class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded-md cursor-pointer">
+            Set status
+          </button>
+        </div>
+
+        <div class="flex items-end gap-2">
+          <label class="text-xs text-gray-400">
+            Score
+            <input type="number"
+                   name="score_value"
+                   min="0"
+                   max="10"
+                   step="0.1"
+                   placeholder="empty clears"
+                   class="block mt-1 w-28 py-2 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600">
+          </label>
+          <button type="button"
+                  :disabled="!selected.length"
+                  hx-post="{% url 'bulk_edit' media_type %}?next={{ request.get_full_path|urlencode }}"
+                  hx-vals='{"action": "score"}'
+                  hx-swap="none"
+                  class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded-md cursor-pointer">
+            Set score
+          </button>
+        </div>
+
+        <button type="button"
+                :disabled="!selected.length"
+                hx-post="{% url 'bulk_edit' media_type %}?next={{ request.get_full_path|urlencode }}"
+                hx-vals='{"action": "delete"}'
+                hx-confirm="Delete the selected entries? This removes them from your tracker."
+                hx-swap="none"
+                class="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded-md cursor-pointer ml-auto">
+          Delete
+        </button>
+      </form>
+    {% endif %}
 
     {% if not media_list %}
       <div id="empty_list"
@@ -225,7 +465,7 @@
     <div class="p-4 border-t border-[#2c3136] mt-auto">
       <div class="space-y-2">
         <a href="{% url 'account_login' %}?next={{ request.path }}"
-           class="mt-4 p-3 rounded-lg w-full flex items-center justify-center gap-2 text-white duration-300 cursor-pointer bg-indigo-600 hover:bg-indigo-700 ">
+           class="mt-4 p-3 rounded-lg w-full flex items-center justify-center gap-2 text-white duration-300 cursor-pointer bg-indigo-600 hover:bg-indigo-700">
           <svg xmlns="http://www.w3.org/2000/svg"
                width="18"
                height="18"

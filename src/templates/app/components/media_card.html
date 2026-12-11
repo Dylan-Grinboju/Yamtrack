@@ -103,6 +103,13 @@
     <a href="{{ item|media_url }}"
        class="text-sm font-semibold text-white hover:text-indigo-400 transition duration-300 line-clamp-1"
        title="{{ title }}">{{ title }}</a>
+    {% if media.time_left %}
+      <p class="text-xs text-gray-400 mt-0.5 line-clamp-1">
+        {% if media.time_left.count %}{{ media.time_left.count }} left{% endif %}
+        {% if media.time_left.count and media.time_left.minutes %}·{% endif %}
+        {% if media.time_left.minutes %}~{{ media.time_left.minutes|duration_estimate }}{% endif %}
+      </p>
+    {% endif %}
   </div>
 
   {% if item.media_type == MediaTypes.EPISODE.value %}

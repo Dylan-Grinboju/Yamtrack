@@ -2,6 +2,21 @@
 
 {% for media in media_list %}
   <div {% if forloop.last and media_list.has_next %} hx-get="{% url 'medialist' target_user.username media_type %}?page={{ media_list.next_page_number }}" hx-trigger="revealed threshold:200px" hx-swap="afterend" hx-include="#filter-form" hx-indicator="#loading-indicator" {% endif %}>
-    {% include "app/components/media_card.html" with media=media item=media.item title=media.item from_grid=True %}
+    <div class="relative">
+      {% if request.user == target_user %}
+        {# Selecting the card while bulk editing #}
+        <label x-cloak
+               x-show="bulk"
+               data-bulk-id="{{ media.id }}"
+               class="absolute inset-0 z-4 cursor-pointer rounded-lg transition-colors"
+               :class="selected.includes({{ media.id }}) ? 'ring-2 ring-indigo-500 bg-indigo-500/20' : 'bg-black/30'">
+          <input type="checkbox"
+                 value="{{ media.id }}"
+                 x-model.number="selected"
+                 class="absolute top-2 right-2 w-5 h-5 accent-indigo-500">
+        </label>
+      {% endif %}
+      {% include "app/components/media_card.html" with media=media item=media.item title=media.item from_grid=True %}
+    </div>
   </div>
 {% endfor %}

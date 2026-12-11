@@ -16,6 +16,26 @@
       </button>
     {% endif %}
 
+    {% if media.crew %}
+      <button @click="tab = 'crew'"
+              class="pb-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors duration-200 cursor-pointer"
+              :class="tab === 'crew' ? 'text-white border-indigo-500' : 'text-gray-400 border-transparent hover:text-white'">
+        Crew
+      </button>
+    {% endif %}
+
+    {% if media.videos or media.screenshots %}
+      <button @click="tab = 'media'"
+              class="pb-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors duration-200 cursor-pointer"
+              :class="tab === 'media' ? 'text-white border-indigo-500' : 'text-gray-400 border-transparent hover:text-white'">
+        {% if media.screenshots %}
+          Media
+        {% else %}
+          Trailers
+        {% endif %}
+      </button>
+    {% endif %}
+
     {% if media.related %}
       {% for name, related_items in media.related.items %}
         {% if related_items %}

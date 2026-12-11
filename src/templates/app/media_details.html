@@ -9,7 +9,8 @@
 {% endblock title %}
 
 {% block content %}
-  <div x-data="{ tab: 'overview' }">
+  <div x-data="{ tab: 'overview', video: null, shot: null }"
+       @keydown.escape.window="video = null; shot = null">
     {# Top section #}
     <div class="flex flex-col md:flex-row gap-8 md:gap-10 mb-12 md:mb-8">
       {# Poster #}
@@ -242,6 +243,39 @@
               </div>
             </div>
           {% endif %}
+
+          {# What is left to watch, read or play #}
+          {% if time_left %}
+            <div class="bg-[#2a2f35] p-3 rounded-lg w-30"
+                 title="Based on your progress and the usual runtime">
+              <h3 class="text-xs font-semibold text-gray-400 mb-1 text-center">LEFT</h3>
+              <div class="flex items-center justify-center">
+                {% include "app/icons/clock.svg" with classes="w-5 h-5 mr-1.5 text-sky-400" %}
+                {% if time_left.count %}
+                  <span class="text-lg font-bold text-white">{{ time_left.count }}</span>
+                {% else %}
+                  <span class="text-lg font-bold text-white">~{{ time_left.minutes|duration_estimate }}</span>
+                {% endif %}
+              </div>
+              <p class="text-xs text-gray-400 mt-0.5 text-center">
+                {% if not time_left.count %}
+                  to beat
+                {% elif time_left.minutes %}
+                  ~{{ time_left.minutes|duration_estimate }}
+                {% else %}
+                  {{ media_type|long_unit|lower }}{{ time_left.count|pluralize }}
+                {% endif %}
+              </p>
+            </div>
+          {% endif %}
+
+          {# IMDb, Rotten Tomatoes and Metacritic, loaded after the page #}
+          {% if ratings_imdb_id %}
+            <div class="contents"
+                 hx-get="{% url 'external_ratings' ratings_imdb_id %}"
+                 hx-trigger="load"
+                 hx-swap="innerHTML"></div>
+          {% endif %}
         </div>
 
         {# Section filter links (desktop: pinned to bottom of top section) #}
@@ -457,6 +491,63 @@
           </section>
         {% endif %}
 
+        {% if media.crew %}
+          <section class="mb-8" x-show="tab === 'overview' || tab === 'crew'">
+            <h2 class="text-xl font-bold mb-4">Crew</h2>
+            <div class="flex overflow-x-auto gap-x-4 pb-5">
+              {% for member in media.crew %}
+                {% include "app/components/cast_card.html" with cast=member subtitle=member.jobs|join:", " %}
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+
+        {# Trailers and screenshots #}
+        {% if media.videos or media.screenshots %}
+          <section class="mb-8" x-show="tab === 'overview' || tab === 'media'">
+            {% if media.videos %}
+              <h2 class="text-xl font-bold mb-4">Trailers</h2>
+              <div class="flex overflow-x-auto gap-x-4 pb-5">
+                {% for video in media.videos %}
+                  <button type="button"
+                          @click="video = '{{ video.key|escapejs }}'"
+                          class="shrink-0 w-72 text-left group cursor-pointer">
+                    <div class="relative aspect-video rounded-lg overflow-hidden bg-[#3e454d]">
+                      <img alt="{{ video.name }}"
+                           class="lazyload w-full h-full object-cover"
+                           src="{{ IMG_NONE }}"
+                           data-src="{{ video.image }}">
+                      <div class="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                        <div class="p-3 bg-indigo-600 text-white rounded-full group-hover:scale-110 transition-transform">
+                          {% include "app/icons/play.svg" with classes="w-5 h-5" %}
+                        </div>
+                      </div>
+                    </div>
+                    <p class="text-sm font-medium text-gray-200 mt-2 line-clamp-1"
+                       title="{{ video.name }}">{{ video.name }}</p>
+                  </button>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            {% if media.screenshots %}
+              <h2 class="text-xl font-bold mb-4 {% if media.videos %}mt-4{% endif %}">Screenshots</h2>
+              <div class="flex overflow-x-auto gap-x-4 pb-5">
+                {% for screenshot in media.screenshots %}
+                  <button type="button"
+                          @click="shot = {{ forloop.counter0 }}"
+                          class="shrink-0 w-72 cursor-pointer">
+                    <img alt="Screenshot {{ forloop.counter }}"
+                         class="lazyload w-full aspect-video object-cover rounded-lg bg-[#3e454d] hover:opacity-80 transition-opacity"
+                         src="{{ IMG_NONE }}"
+                         data-src="{{ screenshot.thumbnail }}">
+                  </button>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </section>
+        {% endif %}
+
         {# Related Media #}
         {% if media.related %}
           {% for name, related_items in media.related.items %}
@@ -582,12 +673,125 @@
 
         {# Episodes List #}
         {% if media.episodes %}
-          <div class="w-full" x-show="tab === 'overview' || tab === 'episodes'">
-            <h2 class="text-xl font-bold mb-4">Episodes</h2>
+          <div class="w-full" x-show="tab === 'overview' || tab === 'episodes'" x-data="{ bulk: false, selected: [], action: 'watch', dateMode: 'air',
+                         all: [{% for episode in media.episodes %}{{ episode.episode_number }}{% if not forloop.last %}, {% endif %}{% endfor %}],
+                         unwatched: [{% for episode in media.episodes %}{% if not episode.history %}{{ episode.episode_number }}, {% endif %}{% endfor %}] }">
+            <div class="flex items-center justify-between gap-4 mb-4">
+              <h2 class="text-xl font-bold">Episodes</h2>
+              <button type="button"
+                      @click="bulk = !bulk; selected = []"
+                      :class="bulk ? 'bg-indigo-600 text-white' : 'bg-[#39404b] text-gray-200 hover:bg-[#454d5a]'"
+                      class="flex items-center gap-2 px-3 py-1.5 text-sm rounded-md transition-colors cursor-pointer">
+                {% include "app/icons/checkmark.svg" with classes="w-4 h-4" %}
+                <span x-text="bulk ? 'Done' : 'Bulk edit'"></span>
+              </button>
+            </div>
+
+            {# Bulk editor: applies one action to every selected episode #}
+            <form x-cloak
+                  x-show="bulk"
+                  hx-post="{% url 'episodes_bulk' %}?next={{ request.path }}"
+                  hx-swap="none"
+                  class="sticky top-20 z-5 bg-[#343a40] border border-gray-600 rounded-lg p-4 mb-6 shadow-xl space-y-3">
+              {% csrf_token %}
+              <input type="hidden" name="media_id" value="{{ media.media_id }}">
+              <input type="hidden" name="source" value="{{ media.source }}">
+              <input type="hidden" name="season_number" value="{{ media.season_number }}">
+              <template x-for="number in selected" :key="number">
+                <input type="hidden" name="episode_numbers" :value="number">
+              </template>
+
+              <div class="flex flex-wrap items-center gap-2 text-sm">
+                <span class="font-semibold text-white mr-2"
+                      x-text="`${selected.length} selected`"></span>
+                <button type="button"
+                        @click="selected = [...all]"
+                        class="px-2.5 py-1 rounded-md bg-[#454d5a] hover:bg-[#525b69] text-gray-200 cursor-pointer">
+                  All
+                </button>
+                <button type="button"
+                        @click="selected = [...unwatched]"
+                        class="px-2.5 py-1 rounded-md bg-[#454d5a] hover:bg-[#525b69] text-gray-200 cursor-pointer">
+                  Unwatched
+                </button>
+                <button type="button"
+                        @click="selected = []"
+                        class="px-2.5 py-1 rounded-md bg-[#454d5a] hover:bg-[#525b69] text-gray-200 cursor-pointer">
+                  None
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-end gap-3">
+                <label class="text-xs text-gray-400">
+                  Action
+                  <select name="action"
+                          x-model="action"
+                          class="block mt-1 py-2 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600">
+                    <option value="watch">Mark as watched</option>
+                    <option value="skip">Mark as skipped</option>
+                    <option value="unwatch">Remove entries</option>
+                  </select>
+                </label>
+
+                <label class="text-xs text-gray-400" x-show="action === 'watch'">
+                  Watch date
+                  <select name="date_mode"
+                          x-model="dateMode"
+                          class="block mt-1 py-2 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600">
+                    <option value="air">Air date</option>
+                    <option value="now">Now</option>
+                    <option value="custom">One date</option>
+                    <option value="spread">Spread over a range</option>
+                    <option value="none">No date</option>
+                  </select>
+                </label>
+
+                <label class="text-xs text-gray-400"
+                       x-show="action === 'watch' && dateMode === 'custom'">
+                  Date
+                  <input type="date"
+                         name="date"
+                         class="block mt-1 py-1.5 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600 scheme-dark">
+                </label>
+
+                <label class="text-xs text-gray-400"
+                       x-show="action === 'watch' && dateMode === 'spread'">
+                  From
+                  <input type="date"
+                         name="date_start"
+                         class="block mt-1 py-1.5 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600 scheme-dark">
+                </label>
+                <label class="text-xs text-gray-400"
+                       x-show="action === 'watch' && dateMode === 'spread'">
+                  To
+                  <input type="date"
+                         name="date_end"
+                         class="block mt-1 py-1.5 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600 scheme-dark">
+                </label>
+
+                <button type="submit"
+                        :disabled="!selected.length"
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors cursor-pointer">
+                  Apply
+                </button>
+              </div>
+            </form>
+
             <div class="space-y-6">
               {% for episode in media.episodes %}
-                <div class="bg-[#2a2f35] rounded-lg overflow-hidden shadow-lg">
-                  <div class="flex flex-col md:flex-row" x-data="{ obfuscated:
+                <div class="bg-[#2a2f35] rounded-lg overflow-hidden shadow-lg relative transition-shadow"
+                     :class="bulk && selected.includes({{ episode.episode_number }}) ? 'ring-2 ring-indigo-500' : ''">
+                  {# Selecting the whole card while bulk editing #}
+                  <label x-cloak
+                         x-show="bulk"
+                         class="absolute inset-0 z-4 cursor-pointer bg-black/10">
+                    <input type="checkbox"
+                           value="{{ episode.episode_number }}"
+                           x-model.number="selected"
+                           class="absolute top-3 left-3 w-5 h-5 accent-indigo-500">
+                  </label>
+                  <div class="flex flex-col md:flex-row"
+                       x-data="{ obfuscated:
                     {% if user.obfuscate_unseen_episodes and not episode.history %}
                       true
                     {% else %}
@@ -624,7 +828,9 @@
                               <button @click="trackOpen = true"
                                       title="Track Episode"
                                       class="p-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full transition duration-300 cursor-pointer">
-                                {% if episode.history %}
+                                {% if episode.skipped %}
+                                  {% include "app/icons/skip-forward.svg" with classes="w-4 h-4" %}
+                                {% elif episode.history %}
                                   {% include "app/icons/eye.svg" with classes="w-4 h-4" %}
                                 {% else %}
                                   {% include "app/icons/eye-closed.svg" with classes="w-4 h-4" %}
@@ -686,15 +892,64 @@
                         </div>
                       </div>
                       {% if episode.history %}
-                        <p class="text-xs text-gray-400 mt-2 px-4">
-                          Last watched:
-                          {% if episode.history.0.end_date %}
-                            {{ episode.history.0.end_date|datetime_format:user }}
-                          {% else %}
-                            No date provided
-                          {% endif %}
-                          {% if episode.history|length > 1 %}• Watched {{ episode.history|length }} times{% endif %}
-                        </p>
+                        <div class="flex items-center justify-between gap-3 mt-2 px-4">
+                          <p class="text-xs text-gray-400">
+                            {% if episode.skipped %}
+                              Skipped
+                            {% else %}
+                              Last watched:
+                              {% if episode.watches.0.end_date %}
+                                {{ episode.watches.0.end_date|datetime_format:user }}
+                              {% else %}
+                                No date provided
+                              {% endif %}
+                              {% if episode.watches|length > 1 %}• Watched {{ episode.watches|length }} times{% endif %}
+                            {% endif %}
+                          </p>
+
+                          {# Your rating of the episode #}
+                          <div class="relative shrink-0"
+                               x-data="{ open: false, rating: {{ episode.score|default_if_none:'null' }} }">
+                            <button type="button"
+                                    @click="open = !open"
+                                    title="Rate this episode"
+                                    class="flex items-center gap-x-1 text-xs px-2 py-1 rounded-md hover:bg-[#39404b] transition-colors cursor-pointer"
+                                    :class="rating ? 'text-yellow-400' : 'text-gray-400'">
+                              {% include "app/icons/star.svg" with classes="w-4 h-4 fill-current" %}
+                              <span x-text="rating ? rating : 'Rate'"></span>
+                            </button>
+                            <div x-cloak
+                                 x-show="open"
+                                 @click.outside="open = false"
+                                 class="absolute right-0 bottom-full mb-2 p-2 bg-[#343a40] rounded-lg shadow-lg z-10 border border-gray-600 flex items-center gap-1">
+                              {% with rating_range=10|get_range %}
+                                {% for rating_value in rating_range %}
+                                  <button type="button"
+                                          @click="rating = {{ rating_value }}; open = false"
+                                          hx-post="{% url 'episode_score' %}"
+                                          hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                                          hx-vals='{"media_id": "{{ media.media_id }}", "source": "{{ media.source }}", "season_number": {{ media.season_number }}, "episode_number": {{ episode.episode_number }}, "score": {{ rating_value }} }'
+                                          hx-swap="none"
+                                          :class="rating >= {{ rating_value }} ? 'bg-yellow-500 text-gray-900' : 'bg-[#2a2f35] text-gray-300 hover:bg-[#454d5a]'"
+                                          class="w-7 h-7 rounded text-xs font-semibold transition-colors cursor-pointer">
+                                    {{ rating_value }}
+                                  </button>
+                                {% endfor %}
+                              {% endwith %}
+                              <button type="button"
+                                      x-show="rating"
+                                      @click="rating = null; open = false"
+                                      hx-post="{% url 'episode_score' %}"
+                                      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                                      hx-vals='{"media_id": "{{ media.media_id }}", "source": "{{ media.source }}", "season_number": {{ media.season_number }}, "episode_number": {{ episode.episode_number }}, "score": ""}'
+                                      hx-swap="none"
+                                      title="Clear rating"
+                                      class="w-7 h-7 rounded text-gray-400 hover:text-red-400 flex items-center justify-center cursor-pointer">
+                                {% include "app/icons/x.svg" with classes="w-4 h-4" %}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
                       {% endif %}
                     </div>
                   </div>
@@ -775,5 +1030,53 @@
         {% endif %}
       </div>
     </div>
+
+    {# Trailer player, the iframe only exists while it is open #}
+    {% if media.videos %}
+      <template x-if="video">
+        <div class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4"
+             @click="video = null">
+          <div class="w-full max-w-5xl relative" @click.stop>
+            <button class="absolute -top-10 right-0 text-gray-300 hover:text-white cursor-pointer"
+                    title="Close"
+                    @click="video = null">{% include "app/icons/x.svg" with classes="w-7 h-7" %}</button>
+            <iframe class="w-full aspect-video rounded-lg bg-black"
+                    :src="`https://www.youtube-nocookie.com/embed/${video}?autoplay=1&rel=0`"
+                    title="Trailer"
+                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"></iframe>
+          </div>
+        </div>
+      </template>
+    {% endif %}
+
+    {# Screenshot lightbox #}
+    {% if media.screenshots %}
+      {{ media.screenshots|json_script:"screenshots-data" }}
+      <template x-if="shot !== null">
+        <div class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4"
+             x-data="{ shots: JSON.parse(document.getElementById('screenshots-data').textContent) }"
+             @click="shot = null"
+             @keydown.left.window="shot = (shot + shots.length - 1) % shots.length"
+             @keydown.right.window="shot = (shot + 1) % shots.length">
+          <button class="absolute top-4 right-4 text-gray-300 hover:text-white cursor-pointer"
+                  title="Close"
+                  @click="shot = null">{% include "app/icons/x.svg" with classes="w-7 h-7" %}</button>
+          <button class="absolute left-2 md:left-6 p-2 text-gray-300 hover:text-white cursor-pointer"
+                  title="Previous"
+                  @click.stop="shot = (shot + shots.length - 1) % shots.length">
+            {% include "app/icons/chevron-left.svg" with classes="w-9 h-9" %}
+          </button>
+          <img :src="shots[shot].image"
+               alt="Screenshot"
+               class="max-w-full max-h-[90vh] rounded-lg shadow-2xl"
+               @click.stop>
+          <button class="absolute right-2 md:right-6 p-2 text-gray-300 hover:text-white cursor-pointer"
+                  title="Next"
+                  @click.stop="shot = (shot + 1) % shots.length">
+            {% include "app/icons/chevron-right.svg" with classes="w-9 h-9" %}
+          </button>
+        </div>
+      </template>
+    {% endif %}
   </div>
 {% endblock content %}

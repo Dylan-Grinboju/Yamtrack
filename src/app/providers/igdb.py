@@ -14,6 +14,17 @@ from app.providers import services
 logger = logging.getLogger(__name__)
 base_url = "https://api.igdb.com/v4"
 
+MAX_SCREENSHOTS = 12
+MAX_VIDEOS = 8
+
+DISCOVER_TIMEOUT = 60 * 60 * 6  # 6 hours
+DISCOVER_CATEGORIES = {
+    "popular": "Popular",
+    "recent": "New releases",
+    "upcoming": "Upcoming",
+    "top_rated": "Top rated",
+}
+
 
 class ExternalGameSource(IntEnum):
     """External game source IDs from IGDB API."""
@@ -276,6 +287,7 @@ def game(media_id):
         multiquery = (
             'query games "GameData" {'
             "fields name,cover.image_id,artworks.image_id,"
+            "screenshots.image_id,videos.video_id,videos.name,"
             "url,summary,game_type,first_release_date,total_rating,total_rating_count,"
             "genres.name,themes.name,platforms.name,involved_companies.company.name,"
             "involved_companies.developer,involved_companies.publisher,"
@@ -376,6 +388,8 @@ def game(media_id):
             ),
             "related_links": get_related_links(game_response),
             "time_to_beat": time_to_beat,
+            "screenshots": get_screenshots(game_response),
+            "videos": get_videos(game_response),
         }
         cache.set(cache_key, data)
     return data
@@ -389,6 +403,35 @@ def get_image_url(response):
         return f"https://images.igdb.com/igdb/image/upload/t_original/{response['cover']['image_id']}.jpg"
     except KeyError:
         return settings.IMG_NONE
+
+
+def get_screenshots(response):
+    """Return the screenshots of a game as thumbnail and full size URLs."""
+    base = "https://images.igdb.com/igdb/image/upload"
+    return [
+        {
+            "thumbnail": f"{base}/t_screenshot_med/{screenshot['image_id']}.jpg",
+            "image": f"{base}/t_1080p/{screenshot['image_id']}.jpg",
+        }
+        for screenshot in response.get("screenshots", [])[:MAX_SCREENSHOTS]
+        if screenshot.get("image_id")
+    ]
+
+
+def get_videos(response):
+    """Return the YouTube videos of a game, trailers first."""
+    videos = [
+        {
+            "key": video["video_id"],
+            "name": video.get("name") or "Video",
+            "type": video.get("name") or "Video",
+            "image": f"https://i.ytimg.com/vi/{video['video_id']}/hqdefault.jpg",
+        }
+        for video in response.get("videos", [])
+        if video.get("video_id")
+    ]
+    videos.sort(key=lambda video: "trailer" not in video["name"].lower())
+    return videos[:MAX_VIDEOS]
 
 
 def get_game_type(game_type_id):
@@ -766,3 +809,87 @@ def get_related(related_medias):
             for game in related_medias
         ]
     return []
+
+
+def discover(category, page=1):
+    """Return a page of an IGDB chart: popular, new, upcoming or top rated."""
+    cache_key = f"discover_{Sources.IGDB.value}_{category}_{page}"
+    data = cache.get(cache_key)
+    if data is not None:
+        return data
+
+    now = int(timezone.now().timestamp())
+    year = 60 * 60 * 24 * 365
+    month = 60 * 60 * 24 * 30
+    queries = {
+        # the most rated games released in the last two years
+        "popular": (
+            (
+                f"first_release_date > {now - 2 * year} "
+                f"& first_release_date <= {now} & total_rating_count > 0"
+            ),
+            "total_rating_count desc",
+        ),
+        "recent": (
+            (
+                f"first_release_date > {now - 3 * month} "
+                f"& first_release_date <= {now} & cover != null"
+            ),
+            "first_release_date desc",
+        ),
+        "upcoming": (
+            f"first_release_date > {now} & hypes > 0",
+            "hypes desc",
+        ),
+        "top_rated": (
+            "total_rating_count > 300",
+            "total_rating desc",
+        ),
+    }
+    condition, sort = queries[category]
+    condition += f" & game_type = ({','.join(map(str, MAIN_GAME_TYPES))})"
+    if not settings.IGDB_NSFW:
+        condition += " & themes != (42)"
+
+    offset = (page - 1) * settings.PER_PAGE
+    response = _post(
+        "multiquery",
+        'query games "Results" {'
+        "fields name,cover.image_id,first_release_date;"
+        f"sort {sort};"
+        f"limit {settings.PER_PAGE};"
+        f"offset {offset};"
+        f"where {condition};"
+        "};"
+        'query games/count "Total" {'
+        f"where {condition};"
+        "};",
+    )
+    search_results = next(
+        (item["result"] for item in response if item["name"] == "Results"),
+        [],
+    )
+    total_results = next(
+        (item["count"] for item in response if item["name"] == "Total"),
+        0,
+    )
+    results = [
+        {
+            "media_id": game_result["id"],
+            "source": Sources.IGDB.value,
+            "media_type": MediaTypes.GAME.value,
+            "title": game_result["name"],
+            "image": get_image_url(game_result),
+        }
+        for game_result in search_results
+    ]
+    # keep the charts browsable but bounded
+    total_results = min(total_results, settings.PER_PAGE * 10)
+    data = helpers.format_search_response(
+        page,
+        settings.PER_PAGE,
+        total_results,
+        results,
+    )
+    cache.set(cache_key, data, DISCOVER_TIMEOUT)
+    return data

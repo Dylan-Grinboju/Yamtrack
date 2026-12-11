@@ -268,3 +268,40 @@ def _should_skip_completed_recommendation(user, section_name, media_item):
         and media_item is not None
         and media_item.status == Status.COMPLETED.value
     )
+
+
+def get_time_left(media_metadata, instance):
+    """Return what is left of an unfinished entry.
+
+    A dict with the remaining ``count`` of episodes, chapters... and an
+    estimate of the ``minutes`` they take, either of which can be None.
+    Return None when there is nothing left or nothing is known.
+    """
+    if instance is None or instance.status in (
+        Status.COMPLETED.value,
+        Status.DROPPED.value,
+    ):
+        return None
+
+    media_type = media_metadata.get("media_type")
+
+    if media_type == MediaTypes.GAME.value:
+        time_to_beat = (media_metadata.get("time_to_beat") or {}).get("normally")
+        if not time_to_beat:
+            return None
+        minutes = time_to_beat // 60 - instance.progress
+        return {"count": None, "minutes": minutes} if minutes > 0 else None
+
+    max_progress = media_metadata.get("max_progress")
+    if not max_progress or media_type == MediaTypes.MOVIE.value:
+        return None
+
+    remaining = max_progress - instance.progress
+    if remaining <= 0:
+        return None
+
+    runtime = media_metadata.get("runtime_minutes")
+    return {
+        "count": remaining,
+        "minutes": remaining * runtime if runtime else None,
+    }
