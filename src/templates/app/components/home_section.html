@@ -35,14 +35,48 @@
   {% if section.media_types %}
     <div class="space-y-8">
       {% for media_type, media_list in section.media_types.items %}
-        <div class="space-y-4">
-          <div class="mb-4 flex items-center justify-between gap-4">
-            <div>
+        <div class="space-y-4"
+             x-data="{
+                       key: 'yamtrack.homeRow.{{ section.id }}.{{ media_type }}',
+                       row: false,
+                       init() { this.row = localStorage.getItem(this.key) === '1'; },
+                       toggle() { this.row = !this.row; localStorage.setItem(this.key, this.row ? '1' : '0'); },
+                       slide(direction) { this.$refs.grid.scrollBy({ left: direction * this.$refs.grid.clientWidth * 0.8, behavior: 'smooth' }); },
+                     }">
+          <div class="mb-4 flex items-center gap-2">
+            <button type="button"
+                    @click="toggle()"
+                    :aria-expanded="(!row).toString()"
+                    :title="row ? 'Show as grid' : 'Collapse to one row'"
+                    class="group flex flex-1 min-w-0 items-center gap-2 rounded-md px-2 py-1 -mx-2 text-left hover:bg-white/5 transition-colors cursor-pointer">
               <h3 class="text-lg font-semibold text-white">{{ media_type|media_type_readable_plural }}</h3>
+              <span class="text-sm text-gray-400">{{ media_list.total }}</span>
+              <span x-cloak x-show="row" class="text-xs text-gray-500 sm:hidden">swipe →</span>
+              <span class="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#39404b] text-gray-300 group-hover:text-white transition-transform duration-200"
+                    :class="row && '-rotate-90'">
+                {% include "app/icons/chevron-down.svg" with classes="w-4 h-4" %}
+              </span>
+            </button>
+            <div x-cloak x-show="row" class="hidden sm:flex items-center gap-1">
+              <button type="button"
+                      @click="slide(-1)"
+                      title="Scroll left"
+                      class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white cursor-pointer">
+                {% include "app/icons/chevron-left.svg" with classes="w-4 h-4" %}
+              </button>
+              <button type="button"
+                      @click="slide(1)"
+                      title="Scroll right"
+                      class="flex h-7 w-7 items-center justify-center rounded-md bg-[#39404b] text-gray-300 hover:text-white cursor-pointer">
+                {% include "app/icons/chevron-right.svg" with classes="w-4 h-4" %}
+              </button>
             </div>
           </div>
 
-          <div id="media-grid-{{ section.id }}-{{ media_type }}" class="media-grid">
+          <div id="media-grid-{{ section.id }}-{{ media_type }}"
+               x-ref="grid"
+               class="media-grid"
+               :class="row && 'media-row'">
             {% include "app/components/home_grid.html" with media_list=media_list home_status=section.key %}
           </div>
 

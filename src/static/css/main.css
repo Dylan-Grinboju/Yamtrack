@@ -427,6 +427,9 @@
       max-width: 96rem;
     }
   }
+  .-mx-2 {
+    margin-inline: calc(var(--spacing) * -2);
+  }
   .mx-2 {
     margin-inline: calc(var(--spacing) * 2);
   }
@@ -902,6 +905,9 @@
     --tw-scale-y: 100%;
     --tw-scale-z: 100%;
     scale: var(--tw-scale-x) var(--tw-scale-y);
+  }
+  .-rotate-90 {
+    rotate: calc(90deg * -1);
   }
   .rotate-180 {
     rotate: 180deg;
@@ -2542,6 +2548,16 @@
       }
     }
   }
+  .hover\:bg-white\/5 {
+    &:hover {
+      @media (hover: hover) {
+        background-color: color-mix(in srgb, #fff 5%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, var(--color-white) 5%, transparent);
+        }
+      }
+    }
+  }
   .hover\:text-gray-200 {
     &:hover {
       @media (hover: hover) {
@@ -3257,6 +3273,22 @@
     grid-template-columns: repeat(auto-fill,minmax(180px,1fr));
   }
 }
+.media-grid.media-row {
+  display: flex;
+  scroll-snap-type: x var(--tw-scroll-snap-strictness);
+  --tw-scroll-snap-strictness: mandatory;
+  overflow-x: auto;
+  padding-bottom: calc(var(--spacing) * 2);
+  scrollbar-width: thin;
+}
+.media-grid.media-row > * {
+  width: 42%;
+  flex-shrink: 0;
+  scroll-snap-align: start;
+  @media (width >= 30rem) {
+    width: 180px;
+  }
+}
 .toast-error {
   border-color: var(--color-red-600);
   background-color: color-mix(in srgb, oklch(50.5% 0.213 27.518) 95%, transparent);
@@ -3763,6 +3795,11 @@
   initial-value: "";
   inherits: false;
 }
+@property --tw-scroll-snap-strictness {
+  syntax: "*";
+  inherits: false;
+  initial-value: proximity;
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -3828,6 +3865,7 @@
       --tw-duration: initial;
       --tw-ease: initial;
       --tw-content: "";
+      --tw-scroll-snap-strictness: proximity;
     }
   }
 }

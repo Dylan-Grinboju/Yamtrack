@@ -40,6 +40,15 @@
   @apply grid grid-cols-2 xs:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4;
 }
 
+/* Home page: a media type collapsed to a single horizontally scrolling row */
+.media-grid.media-row {
+  @apply flex overflow-x-auto snap-x snap-mandatory pb-2;
+  scrollbar-width: thin;
+}
+.media-grid.media-row > * {
+  @apply shrink-0 w-[42%] xs:w-[180px] snap-start;
+}
+
 /* https://tailwindcss.com/docs/upgrade-guide#hover-styles-on-mobile */
 @custom-variant hover-tap (&:hover);
 @custom-variant parent-hover-tap (.hover-tap:hover &);
