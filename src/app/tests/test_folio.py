@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from requests import Timeout
 
 from app import folio
 from app.models import TV, Book, Episode, Game, Item, ReadingPick, Status
@@ -48,6 +49,78 @@ class FolioTests(TestCase):
         return self.client.get(
             reverse("medialist", args=[self.user.username, kind]), params
         )
+
+    @patch("app.providers.services.search")
+    def test_suggestions_respect_account_and_source(self, search):
+        """Scope recent items to this user and leave submitted preferences intact."""
+        url = reverse("search_suggestions")
+        self.book(1)
+        Book.objects.create(
+            user=self.other, item=fakes.make_item("book", "2"), status=Status.PLANNING
+        )
+        recent = self.client.get(url, {"media_type": "book"})
+        self.assertEqual([row["title"] for row in recent.json()["results"]], ["Book 1"])
+        self.assertIn("no-store", recent["Cache-Control"])
+        params = {"media_type": "book", "q": " Gatsby ", "source": "openlibrary"}
+        wrong = self.client.get(url, {**params, "source": "tmdb"})
+        self.assertEqual(wrong.status_code, 400)
+        self.assertEqual(
+            self.client.get(url, {"media_type": "season"}).status_code, 404
+        )
+        search.assert_not_called()
+        search.return_value = {
+            "results": [
+                {
+                    "media_id": "OL123M",
+                    "media_type": "book",
+                    "source": "openlibrary",
+                    "title": "The Great Gatsby",
+                    "author": "F. Scott Fitzgerald",
+                    "year": 1925,
+                }
+            ]
+        }
+        row = self.client.get(url, params).json()["results"][0]
+        search.assert_called_once_with("book", "Gatsby", 1, "openlibrary")
+        self.assertIn("/openlibrary/book/OL123M/", row["url"])
+        self.assertEqual(row["year"], 1925)
+        self.assertEqual(row["author"], "F. Scott Fitzgerald")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.last_search_type, "tv")
+        self.user.book_enabled = False
+        self.user.save(update_fields=["book_enabled"])
+        self.assertEqual(self.client.get(url, params).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(url, params).status_code, 302)
+
+    @patch("app.providers.services.search")
+    def test_all_suggestions(self, search):
+        """Give exact titles priority and preserve matches if one source fails."""
+
+        def results(kind, _query, _page, source):
+            if kind == "game":
+                raise Timeout
+            return {
+                "results": [
+                    {
+                        "title": "Dune" if kind == "book" and i == 1 else f"{kind} {i}",
+                        "media_type": kind,
+                        "media_id": str(i),
+                        "source": source,
+                    }
+                    for i in range(10)
+                ]
+            }
+
+        search.side_effect = results
+        url = reverse("search_suggestions")
+        found = self.client.get(url, {"q": "dune", "media_type": "all"}).json()
+        self.assertTrue(found["partial"])
+        self.assertEqual(found["results"][0]["title"], "Dune")
+        self.assertEqual(len(found["results"]), 8)
+        self.assertIn("Movie", {row["type"] for row in found["results"]})
+        failed = self.client.get(url, {"q": "dune", "media_type": "game"}).json()
+        self.assertEqual(failed, {"results": [], "partial": True})
 
     def test_existing_user_can_opt_in(self):
         """An existing account keeps its theme until explicitly switched."""

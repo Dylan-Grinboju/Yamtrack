@@ -37,6 +37,7 @@
     {% if home_layout == "folio" %}
       <link rel="stylesheet" href="{% static 'css/folio.css' %}{% get_static_file_mtime 'css/folio.css' %}">
       <script defer src="{% static 'js/folio.js' %}{% get_static_file_mtime 'js/folio.js' %}"></script>
+      <script defer src="{% static 'js/folioSearch.js' %}{% get_static_file_mtime 'js/folioSearch.js' %}"></script>
     {% endif %}
     <script src="{% static 'js/libraries/htmx-2.0.4.min.js' %}"></script>
     <script defer src="{% static 'js/libraries/alpinejs-3.14.9.min.js' %}"></script>
@@ -279,6 +280,9 @@
         {# Main content #}
         <div class="flex-1 min-w-0 flex flex-col min-h-screen">
           {# Top bar #}
+          {% if home_layout == "folio" %}
+            {% include "app/folio/search.html" %}
+          {% else %}
           <div id="site-search" class="sticky top-0 z-10 bg-[#1a1d20] border-b border-[#2c3136] shadow-md">
             <div class="container mx-auto px-4">
               <div class="flex items-center justify-between lg:justify-center h-16">
@@ -352,6 +356,7 @@
               </div>
             </div>
           </div>
+          {% endif %}
 
           <main class="flex-1 relative bg-[#212529]">
             <div class="container mx-auto px-8 py-12">
@@ -390,6 +395,8 @@
     </script>
 
     <script src="{% static 'js/mediaStatusDateHandler.js' %}{% get_static_file_mtime 'js/mediaStatusDateHandler.js' %}"></script>
-    <script src="{% static 'js/searchShortcut.js' %}{% get_static_file_mtime 'js/searchShortcut.js' %}"></script>
+    {% if home_layout != "folio" %}
+      <script src="{% static 'js/searchShortcut.js' %}{% get_static_file_mtime 'js/searchShortcut.js' %}"></script>
+    {% endif %}
   </body>
 </html>

@@ -3,6 +3,8 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
+from requests import RequestException
+
 from app import config, helpers
 from app.models import MediaTypes, Status
 from app.providers import igdb, mal, services, tmdb
@@ -51,15 +53,11 @@ def get_chart(media_type, category, page):
     return igdb.discover(category, page)
 
 
-def search_all(request, query):
-    """Search every enabled media type at once.
-
-    Return a list of {media_type, results, total_results, error}, in the
-    user's media type order. A provider that fails only loses its own section.
-    """
+def search_providers(user, query):
+    """Fetch each enabled type in parallel before any user-specific enrichment."""
     media_types = [
         media_type
-        for media_type in request.user.get_enabled_media_types()
+        for media_type in user.get_enabled_media_types()
         if media_type != MediaTypes.SEASON.value
     ]
 
@@ -70,12 +68,18 @@ def search_all(request, query):
         except services.ProviderAPIError as error:
             logger.warning("Search failed for %s: %s", media_type, error)
             return None, str(error)
+        except RequestException:
+            return None, "The search provider is unavailable."
 
     with ThreadPoolExecutor(max_workers=SEARCH_ALL_WORKERS) as executor:
         responses = list(executor.map(search_one, media_types))
+    return zip(media_types, responses, strict=True)
 
+
+def search_all(request, query):
+    """Return one enriched section per type, preserving partial results."""
     sections = []
-    for media_type, (data, error) in zip(media_types, responses, strict=True):
+    for media_type, (data, error) in search_providers(request.user, query):
         results = (data or {}).get("results", [])[:SEARCH_ALL_LIMIT]
         if results:
             results = helpers.enrich_items_with_user_data(request, results, "search")

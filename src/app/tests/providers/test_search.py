@@ -127,7 +127,7 @@ class Search(TestCase):
         )
         capped_query = "The Short Story of Architecture: A Pocket Guide to"
         cache.delete(
-            f"search_{Sources.HARDCOVER.value}_{MediaTypes.BOOK.value}_"
+            f"search_v2_{Sources.HARDCOVER.value}_{MediaTypes.BOOK.value}_"
             f"{capped_query}_1",
         )
         mock_api_request.return_value = {
@@ -139,6 +139,8 @@ class Search(TestCase):
                                 "document": {
                                     "id": "123",
                                     "title": "The Short Story of Architecture",
+                                    "author_names": ["Susie Hodge"],
+                                    "release_year": 2019,
                                     "image": {"url": "https://example.com/cover.jpg"},
                                 },
                             },
@@ -157,6 +159,8 @@ class Search(TestCase):
         _, kwargs = mock_api_request.call_args
         self.assertEqual(kwargs["params"]["variables"]["query"], capped_query)
         self.assertTrue(len(response["results"]) > 0)
+        self.assertEqual(response["results"][0]["author"], "Susie Hodge")
+        self.assertEqual(response["results"][0]["year"], 2019)
 
         for book in response["results"]:
             self.assertTrue(all(key in book for key in required_keys))

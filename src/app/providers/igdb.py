@@ -189,7 +189,7 @@ def external_game(external_id, source=ExternalGameSource.STEAM):
 
 def search(query, page):
     """Search for games on IGDB using MultiQuery."""
-    cache_key = f"search_{Sources.IGDB.value}_{MediaTypes.GAME.value}_{query}_{page}"
+    cache_key = f"search_v2_{Sources.IGDB.value}_{MediaTypes.GAME.value}_{query}_{page}"
     data = cache.get(cache_key)
 
     if data is None:
@@ -212,7 +212,7 @@ def search(query, page):
         # Create the multiquery with both search and count
         multiquery = (
             'query games "SearchResults" {'
-            "fields name,cover.image_id;"
+            "fields name,cover.image_id,first_release_date;"
             "sort total_rating_count desc;"
             f"limit {settings.PER_PAGE};"
             f"offset {offset};"
@@ -260,6 +260,7 @@ def search(query, page):
                 "source": Sources.IGDB.value,
                 "media_type": MediaTypes.GAME.value,
                 "title": media["name"],
+                "year": (get_start_date(media) or "")[:4],
                 "image": get_image_url(media),
             }
             for media in search_results

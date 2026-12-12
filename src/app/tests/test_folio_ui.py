@@ -1,6 +1,7 @@
 """Mobile and desktop regression coverage for the default library interface."""
 
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings
@@ -51,6 +52,81 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         return self.page
+
+    @patch("app.providers.services.search")
+    def test_live_search(self, search):
+        """Preview, switch sources and open matches on both sides of the breakpoint."""
+
+        def matches(kind, query, page, source):
+            return {
+                "page": page,
+                "total_pages": 1,
+                "total_results": 2,
+                "results": [
+                    {
+                        "media_type": kind,
+                        "media_id": str(i),
+                        "source": source,
+                        "title": f"{query} {i}",
+                        "author": "F. Scott Fitzgerald",
+                        "year": 1925,
+                        "image": "https://example.com/book.jpg",
+                    }
+                    for i in [1, 2]
+                ],
+            }
+
+        search.side_effect = matches
+        page = self.open_page()
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.goto(f"{self.live_server_url}/reader/book")
+        page.keyboard.press("/")
+        dialog = page.locator("#site-search")
+        field = dialog.get_by_role("combobox", name="Search titles")
+        hits = dialog.get_by_role("listbox").get_by_role("option")
+        preview = dialog.locator(".finder-preview")
+        expect(field).to_be_focused()
+        expect(hits.first).to_contain_text("Dune")
+        field.fill("Gatsby")
+        expect(hits.first).to_contain_text("Gatsby 1")
+        expect(hits.first).to_contain_text("F. Scott Fitzgerald")
+        expect(preview).to_contain_text("Book · 1925")
+        hits.nth(1).hover()
+        expect(preview).to_contain_text("Gatsby 2")
+        dialog.get_by_role("button", name="Movies").click()
+        expect(hits.first).to_have_attribute("href", "/details/tmdb/movie/1/gatsby-1")
+        dialog.get_by_role("button", name="Books").click()
+        dialog.locator("select[name=source]:enabled").select_option("openlibrary")
+        expect(hits.first).to_have_attribute(
+            "href", "/details/openlibrary/book/1/gatsby-1"
+        )
+        field.press("Enter")
+        page.wait_for_url("**/search?*")
+        self.assertEqual(
+            parse_qs(urlsplit(page.url).query),
+            {"q": ["Gatsby"], "media_type": ["book"], "source": ["openlibrary"]},
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.get_by_role("button", name="Search Yamtrack").click()
+        expect(preview).to_be_hidden()
+        expect(dialog.locator("select[name=source]:enabled")).to_have_value(
+            "openlibrary"
+        )
+        expect(hits.first).to_contain_text("Gatsby 1")
+        dialog.get_by_label("Media type", exact=True).select_option("game")
+        expect(hits.first).to_have_attribute("href", "/details/igdb/game/1/gatsby-1")
+        dialog.get_by_label("Clear search").click()
+        expect(field).to_have_value("")
+        field.press("Escape")
+        expect(dialog).to_be_hidden()
+        page.get_by_role("button", name="Search Yamtrack").click()
+        field.fill("Hades")
+        expect(hits.first).to_contain_text("Hades 1")
+        page.route("**/details/**", lambda route: route.fulfill(body="Opened"))
+        field.press("ArrowDown")
+        field.press("Enter")
+        page.wait_for_url("**/details/igdb/game/2/hades-2")
+        self.assertEqual(self.errors, [])
 
     @patch("lists.views.services.search")
     def test_list_search_contrast(self, search):

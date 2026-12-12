@@ -179,23 +179,14 @@
     openDialog(panel);
   }
 
-  function search(open) {
-    const wrapper = one('#site-search');
-    if (!one('.f-mast') || !wrapper) return;
-    wrapper.classList.toggle('open', open);
-    if (open) one('#global-search')?.focus();
-  }
-
   document.addEventListener('click', e => {
     const button = e.target.closest('button');
     if (e.target.matches('dialog.f-dialog')) {
       const rect = e.target.getBoundingClientRect();
       if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) e.target.close();
     }
-    if (!e.target.closest('#site-search, [data-search-toggle]')) search(false);
     if (!button) return;
     const d = button.dataset;
-    if ('searchToggle' in d) search(!one('#site-search.open'));
     if ('localSearch' in d) {
       const form = button.closest('form');
       form.classList.toggle('search-open');
@@ -216,13 +207,6 @@
   });
   document.addEventListener('submit', e => {
     if (e.target.dataset.confirm && !confirm(e.target.dataset.confirm)) e.preventDefault();
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') search(false);
-    if (e.key === '/' && !e.target.closest('input,select,textarea,[contenteditable],dialog')) {
-      e.preventDefault();
-      search(true);
-    }
   });
   const init = root => {
     all('.f-states', root).forEach(initRail);

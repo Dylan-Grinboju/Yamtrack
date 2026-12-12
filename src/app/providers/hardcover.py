@@ -54,7 +54,7 @@ def search(query, page):
     """Search for books on Hardcover."""
     query = cap_search_query(query)
     cache_key = (
-        f"search_{Sources.HARDCOVER.value}_{MediaTypes.BOOK.value}_{query}_{page}"
+        f"search_v2_{Sources.HARDCOVER.value}_{MediaTypes.BOOK.value}_{query}_{page}"
     )
     data = cache.get(cache_key)
 
@@ -96,6 +96,8 @@ def search(query, page):
                 "source": Sources.HARDCOVER.value,
                 "media_type": MediaTypes.BOOK.value,
                 "title": hit["document"]["title"],
+                "author": ", ".join((hit["document"].get("author_names") or [])[:2]),
+                "year": hit["document"].get("release_year"),
                 "image": get_image_url(hit["document"]),
             }
             for hit in hits

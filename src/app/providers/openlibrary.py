@@ -31,14 +31,17 @@ def handle_error(error):
 def search(query, page):
     """Search for books on Open Library."""
     cache_key = (
-        f"search_{Sources.OPENLIBRARY.value}_{MediaTypes.BOOK.value}_{query}_{page}"
+        f"search_v2_{Sources.OPENLIBRARY.value}_{MediaTypes.BOOK.value}_{query}_{page}"
     )
     data = cache.get(cache_key)
 
     if data is None:
         params = {
             "q": query,
-            "fields": "title,key,editions,editions.key,editions.cover_i,editions.title",
+            "fields": (
+                "title,key,author_name,first_publish_year,editions,"
+                "editions.key,editions.cover_i,editions.title"
+            ),
             "limit": settings.PER_PAGE,
             "page": page,
         }
@@ -75,6 +78,8 @@ def search(query, page):
                     "source": Sources.OPENLIBRARY.value,
                     "media_type": MediaTypes.BOOK.value,
                     "title": result_title,
+                    "author": ", ".join((doc.get("author_name") or [])[:2]),
+                    "year": doc.get("first_publish_year"),
                     "image": get_image_url(top_edition),
                 },
             )

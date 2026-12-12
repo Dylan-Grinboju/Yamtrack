@@ -1,0 +1,83 @@
+{% load app_tags %}
+{% folio_search_types as kinds %}
+<dialog id="site-search" class="finder" aria-label="Search Yamtrack"
+        data-suggestions="{% url 'search_suggestions' %}" data-fallback="{{ IMG_NONE }}">
+  <form action="{% url 'search' %}" method="get" autocomplete="off">
+    <div class="finder-head">
+      <div class="finder-field">
+        {% include "app/icons/magnifying-glass.svg" %}
+        <input type="search" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="finder-matches" aria-label="Search titles"
+               id="global-search" name="q" value="{{ request.GET.q }}" required
+               spellcheck="false" enterkeyhint="search" autofocus>
+        <button type="button" data-clear aria-label="Clear search" hidden>{% include "app/icons/x.svg" %}</button>
+        <label class="finder-pick finder-type">
+          <span data-label></span>
+          {% include "app/icons/chevron-down.svg" %}
+          <select name="media_type" aria-label="Media type">
+            {% for kind in kinds %}
+              <option value="{{ kind.value }}" {% if kind.selected %}selected{% endif %}>{{ kind.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <button type="button" class="finder-close" aria-label="Close search">
+        <span>Esc</span>
+        {% include "app/icons/x.svg" %}
+      </button>
+    </div>
+    <div class="finder-body">
+      <div class="finder-scopes">
+        <div class="finder-types" role="group" aria-label="Search in">
+          {% for kind in kinds %}
+            <button type="button" data-kind="{{ kind.value }}">
+              {% if kind.value == "all" %}
+                {% include "app/icons/four-square.svg" %}
+              {% else %}
+                {% icon kind.value False %}
+              {% endif %}
+              {{ kind.label }}
+            </button>
+          {% endfor %}
+        </div>
+        <span class="finder-heading"></span>
+        {% for kind in kinds %}
+          {% if kind.sources|length > 1 %}
+            <label class="finder-pick" data-sources="{{ kind.value }}" hidden>
+              <span data-label></span>
+              {% include "app/icons/chevron-down.svg" %}
+              <select name="source" aria-label="Search source" disabled>
+                {% for provider in kind.sources %}
+                  <option value="{{ provider.value }}" {% if provider.value == kind.source %}selected{% endif %}>{{ provider.label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <div class="finder-content">
+        <div class="finder-results">
+          <p role="status" aria-live="polite" class="finder-notice"></p>
+          <div role="listbox" id="finder-matches" aria-label="Search suggestions"></div>
+        </div>
+        <div class="finder-preview" hidden>
+          <img alt="">
+          <strong data-title></strong>
+          <small data-info></small>
+          <a><span data-open-label></span>{% include "app/icons/right-arrow.svg" %}</a>
+        </div>
+      </div>
+      <div class="finder-footer">
+        <button type="submit">See all results {% include "app/icons/right-arrow.svg" %}</button>
+        <span><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>↵</kbd> <span data-enter>All results</span></span>
+      </div>
+    </div>
+  </form>
+  <template>
+    <a role="option" class="finder-hit" tabindex="-1">
+      <img alt="">
+      <span><strong data-title></strong><small data-info></small></span>
+      {% include "app/icons/chevron-right.svg" %}
+    </a>
+  </template>
+</dialog>
