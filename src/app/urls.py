@@ -29,6 +29,7 @@ urlpatterns = [
     ),
     path("<str:username>/<media_type:media_type>", views.media_list, name="medialist"),
     path("search", views.media_search, name="search"),
+    path("search/suggestions", views_folio.suggestions, name="search_suggestions"),
     path(
         "games/<str:kind>/<int:browse_id>",
         views.game_browse,

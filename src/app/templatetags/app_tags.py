@@ -10,6 +10,7 @@ from django.utils.html import format_html
 from unidecode import unidecode
 
 from app import config, helpers
+from app.folio import TABS
 from app.models import MediaTypes, Sources, Status
 from users.models import WATCH_PROVIDER_REGION_UNSET
 
@@ -210,6 +211,34 @@ def get_search_media_types(user):
     # searches every enabled type at once
     search_types.append({"display": "All", "value": "all"})
     return search_types
+
+
+@register.simple_tag(takes_context=True)
+def folio_search_types(context):
+    """Match the primary tabs, then include any other enabled libraries."""
+    user = context["user"]
+    labels = {t["value"]: t["display"] for t in get_search_media_types(user)}
+    current = context.get("media_type") or user.last_search_type
+    if current == MediaTypes.SEASON:
+        current = MediaTypes.TV
+    if context.get("search_all") or current not in labels:
+        current = "all"
+    kinds = dict.fromkeys(["all", *TABS, *labels])
+    return [
+        {
+            "value": kind,
+            "label": TABS.get(kind, labels[kind]),
+            "selected": current == kind,
+            "sources": [] if kind == "all" else config.get_sources(kind),
+            "source": (
+                context.get("source")
+                if current == kind and context.get("data")
+                else None
+            ),
+        }
+        for kind in kinds
+        if kind in labels
+    ]
 
 
 @register.simple_tag

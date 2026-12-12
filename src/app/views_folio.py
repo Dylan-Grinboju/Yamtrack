@@ -1,16 +1,107 @@
-"""Small tracker actions for Folio. Full entry editing stays in Yamtrack."""
+"""Folio search and quick actions. Full entry editing stays in Yamtrack."""
 
+from django.apps import apps
+from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
+from requests import RequestException
 
-from app import episodes, folio, helpers
-from app.models import TV, Book, ReadingPick, Season, Status
+from app import config, discovery, episodes, folio, helpers
+from app.models import TV, Book, MediaTypes, ReadingPick, Season, Status
+from app.providers import services
+from app.templatetags.app_tags import media_url
 from app.views_episodes import undo_message
 from users.models import User
+
+SUGGESTION_LIMIT = 8
+
+
+def _suggestion(item):
+    """Use summary fields only. Opening a result loads its full details."""
+    return {
+        "title": item["title"],
+        "url": media_url(item),
+        "image": item.get("image") or settings.IMG_NONE,
+        "type": MediaTypes(item["media_type"]).label,
+        "author": item.get("author"),
+        "year": item.get("year"),
+    }
+
+
+def _recent(user, kinds):
+    """Show recently added titles from this account before typing."""
+    entries = []
+    for kind in kinds:
+        model = apps.get_model("app", kind)
+        entries.extend(
+            model.objects.filter(user=user)
+            .select_related("item")
+            .order_by("-created_at", "-pk")[:SUGGESTION_LIMIT]
+        )
+    latest = sorted(entries, key=lambda entry: entry.created_at, reverse=True)
+    unique = {}
+    for entry in latest:
+        item = entry.item
+        if item.pk in unique:
+            continue
+        unique[item.pk] = {
+            "title": item.title,
+            "url": media_url(item),
+            "image": item.image or settings.IMG_NONE,
+            "type": MediaTypes(item.media_type).label,
+            "year": item.release_date.year if item.release_date else None,
+        }
+        if len(unique) == SUGGESTION_LIMIT:
+            break
+    return list(unique.values())
+
+
+def _suggest_all(user, query):
+    """Prioritize exact matches, then interleave each provider's best hits."""
+    ranked = []
+    failed = False
+    for _, (data, error) in discovery.search_providers(user, query):
+        if error:
+            failed = True
+            continue
+        for rank, item in enumerate(data["results"][:SUGGESTION_LIMIT]):
+            exact = item["title"].casefold() == query.casefold()
+            ranked.append((not exact, rank, item))
+    ranked.sort(key=lambda match: match[:2])
+    items = [_suggestion(item) for _, _, item in ranked[:SUGGESTION_LIMIT]]
+    return JsonResponse({"results": items, "partial": failed})
+
+
+@require_GET
+@never_cache
+def suggestions(request):
+    """Search enabled sources without updating the last submitted search type."""
+    query = request.GET.get("q", "").strip()
+    kind = request.GET.get("media_type", "all")
+    source = request.GET.get("source")
+    enabled = set(request.user.get_enabled_media_types()) - {MediaTypes.SEASON}
+    if kind != "all" and kind not in enabled:
+        raise Http404
+    if source and (kind == "all" or source not in config.get_sources(kind)):
+        return HttpResponseBadRequest("Invalid search source")
+    if not query:
+        recent = _recent(request.user, enabled if kind == "all" else [kind])
+        return JsonResponse({"results": recent})
+    if kind == "all":
+        return _suggest_all(request.user, query)
+    source = source or config.get_default_source_name(kind).value
+    try:
+        data = services.search(kind, query, 1, source)
+    except (services.ProviderAPIError, RequestException):
+        return JsonResponse({"results": [], "partial": True})
+    return JsonResponse(
+        {"results": [_suggestion(item) for item in data["results"][:SUGGESTION_LIMIT]]}
+    )
 
 
 @require_POST

@@ -14,7 +14,8 @@
     <div class="f-links">
       <a href="{% url 'lists' %}">{% include "app/icons/list.svg" %}Lists</a>
       <a href="{% url 'calendar' %}">{% include "app/icons/calendar.svg" %}Calendar</a>
-      <button type="button" aria-label="Search Yamtrack" aria-controls="site-search" data-search-toggle>
+      <button type="button" aria-label="Search Yamtrack" aria-controls="site-search" aria-haspopup="dialog"
+              title="Search Yamtrack (/)" data-search-toggle>
         {% include "app/icons/magnifying-glass.svg" %}
       </button>
       <button type="button" class="f-avatar" aria-label="Menu and settings" :aria-expanded="isMobileMenuOpen"
