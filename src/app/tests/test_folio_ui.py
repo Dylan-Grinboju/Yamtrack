@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 from playwright.sync_api import expect, sync_playwright
 
@@ -28,7 +29,7 @@ class FolioBrowserTests(StaticLiveServerTestCase):
             item=fakes.make_item("book", "1", title="Dune"),
             status=Status.PLANNING,
         )
-        CustomList.objects.create(owner=user, name="Book club")
+        self.collection = CustomList.objects.create(owner=user, name="Book club")
 
     def open_page(self):
         """Start an authenticated browser with the test client's session."""
@@ -50,6 +51,48 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         return self.page
+
+    @patch("lists.views.services.search")
+    def test_list_search_contrast(self, search):
+        """Check the rendered caption against its nearest opaque background."""
+        search.return_value = {
+            "results": [
+                {
+                    "media_id": 140,
+                    "source": "tmdb",
+                    "media_type": "tv",
+                    "title": "The Expanse: One Ship",
+                    "image": "https://example.com/poster.jpg",
+                }
+            ]
+        }
+        page = self.open_page()
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.goto(
+            self.live_server_url + reverse("list_detail", args=[self.collection.pk])
+        )
+        page.get_by_role("button", name="Add items").first.click()
+        page.locator("#add-items-form input[type=search]").fill("the expanse")
+        caption = page.locator("#add-items-results").get_by_text(
+            "The Expanse: One Ship"
+        )
+        expect(caption).to_be_visible()
+        for width in (1280, 390):
+            page.set_viewport_size({"width": width, "height": 900})
+            ratio = caption.evaluate("""el => {
+                function luminance(rgb) {
+                    const [r, g, b] = rgb.match(/[0-9]+/g).map(n => n / 255)
+                        .map(c => c <= .04045
+                            ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+                    return .2126 * r + .7152 * g + .0722 * b;
+                }
+                const ink = luminance(getComputedStyle(el).color);
+                while (getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)')
+                    el = el.parentElement;
+                const bg = luminance(getComputedStyle(el).backgroundColor);
+                return (Math.max(ink, bg) + .05) / (Math.min(ink, bg) + .05);
+            }""")
+            self.assertGreaterEqual(ratio, 4.5, f"Caption contrast at {width}px")
 
     def test_drag_premieres(self):
         """Dragging scrolls the row without opening a show or marking it watched."""

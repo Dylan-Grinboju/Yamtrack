@@ -1,12 +1,12 @@
 {% load app_tags %}
 {% for result in results %}
-  <div class="relative flex sm:block items-center gap-3 py-2 sm:py-0 border-b border-white/5 sm:border-0 sm:bg-[#2a2f35] sm:rounded-lg sm:overflow-hidden">
+  <div class="list-search-result relative flex sm:block items-center gap-3 py-2 sm:py-0 border-b border-white/5 sm:border-0 sm:bg-[#2a2f35] sm:rounded-lg sm:overflow-hidden">
     <img src="{{ result.image }}"
          alt=""
          loading="lazy"
          class="w-10 sm:w-full aspect-[2/3] object-cover rounded sm:rounded-none shrink-0 bg-[#39404b]">
     <div class="min-w-0 flex-1 sm:px-2 sm:py-1.5">
-      <p class="text-sm sm:text-xs text-white truncate" title="{{ result.title }}">{{ result.title }}</p>
+      <p class="list-search-title text-sm sm:text-xs text-white truncate" title="{{ result.title }}">{{ result.title }}</p>
       <p class="text-xs text-gray-400 sm:hidden">
         {{ result.media_type|media_type_readable }}
         {% if result.in_list %}· in list{% endif %}

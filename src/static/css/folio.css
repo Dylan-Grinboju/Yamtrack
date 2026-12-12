@@ -62,6 +62,20 @@ main > .container:not(:has(.f-page)) { padding-inline: clamp(16px, 4vw, 42px); }
 :where(main, aside) :is(.text-red-400,.text-red-300) { color: #a23229; }
 :where(main, aside) :is(.text-yellow-400,.text-yellow-300) { color: #a76708; }
 :where(main, aside) h1 { font-family: var(--heading); letter-spacing: -.03em; }
+@media (min-width: 40rem) {
+  .list-search-result { background-color: var(--control); }
+}
+.list-search-title {
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .f-mast { position: sticky; inset: 0 0 auto; background: var(--wine); color: #fff3e0; z-index: 24; }
 .f-mast > div, .f-mast nav, .f-mast a, .f-links, .f-links button { display: flex; align-items: center; }
 .f-mast > div { height: 70px; padding: 0 clamp(18px,3vw,40px); margin: auto; max-width: 1200px; justify-content: space-between; position: relative; }
