@@ -469,6 +469,13 @@
         {# Section filter links (mobile: directly above the tab content) #}
         {% include "app/components/media_section_tabs.html" with extra_classes="md:hidden mb-6" %}
 
+        {% if current_instance.review %}
+          <section class="mb-8" x-show="tab === 'overview'">
+            <h2 class="text-xl font-bold mb-4">Your review</h2>
+            <p class="text-gray-200 leading-relaxed" style="overflow-wrap: anywhere">{{ current_instance.review|linebreaksbr }}</p>
+          </section>
+        {% endif %}
+
         {% if media.cast %}
           <section class="mb-8" x-show="tab === 'overview' || tab === 'cast'">
             <h2 class="text-xl font-bold mb-4">Cast</h2>
@@ -646,6 +653,13 @@
                         Finished {{ user_media.end_date|datetime_format:user }}
                       {% endif %}
                     </p>
+                  {% endif %}
+
+                  {% if user_media.review %}
+                    <details class="mt-2 text-sm text-gray-300">
+                      <summary class="cursor-pointer text-indigo-400">Your review</summary>
+                      <p class="mt-1" style="overflow-wrap: anywhere">{{ user_media.review|linebreaksbr }}</p>
+                    </details>
                   {% endif %}
 
                   {% if user_media.notes %}
@@ -950,6 +964,12 @@
                             </div>
                           </div>
                         </div>
+                        {% if episode.history.0.review %}
+                          <details class="mt-2 px-4 text-sm text-gray-300">
+                            <summary class="cursor-pointer text-indigo-400">Your review</summary>
+                            <p class="mt-1" style="overflow-wrap: anywhere">{{ episode.history.0.review|linebreaksbr }}</p>
+                          </details>
+                        {% endif %}
                       {% endif %}
                     </div>
                   </div>

@@ -1,3 +1,4 @@
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -54,6 +55,24 @@ class ImportGoodreads(TestCase):
         """Test a modern decimal rating ("5.0") maps to the 0-10 scale."""
         read_book = Book.objects.get(status=Status.COMPLETED.value)
         self.assertEqual(read_book.score, 10)
+
+
+class GoodreadsReviewTests(TestCase):
+    """Preserve the user's own review independently from private notes."""
+
+    @patch("integrations.imports.goodreads.GoodReadsImporter._search_book")
+    def test_review_and_notes(self, search):
+        """A quoted review can span multiple lines."""
+        search.return_value = {"media_id": 1, "title": "Test", "image": "image"}
+        user = get_user_model().objects.create_user("reader")
+        file = BytesIO(
+            b"Title,Exclusive Shelf,Date Added,My Review,Private Notes,My Rating\n"
+            b'Test,to-read,2025/01/01,"Great,\nreally great",Reminder,4\n'
+        )
+        goodreads.importer(file, user, "new")
+        book = Book.objects.get(user=user)
+        self.assertEqual(book.review, "Great,\nreally great")
+        self.assertEqual(book.notes, "Reminder")
 
 
 class ParseRating(TestCase):

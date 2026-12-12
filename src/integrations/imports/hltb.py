@@ -55,7 +55,9 @@ class HowLongToBeatImporter:
     def import_data(self):
         """Import all user data from CSV."""
         try:
-            decoded_file = self.file.read().decode("utf-8").splitlines()
+            decoded_file = (
+                self.file.read().decode("utf-8-sig").splitlines(keepends=True)
+            )
         except UnicodeDecodeError as e:
             msg = "Invalid file format. Please upload a CSV file."
             raise MediaImportError(msg) from e
@@ -201,7 +203,6 @@ class HowLongToBeatImporter:
         """Format all notes with prefixes."""
         notes_mapping = {
             "General": row["General Notes"],
-            "Review": row["Review Notes"],
             "Main Story": row["Main Story Notes"],
             "Main + Extras": row["Main + Extras Notes"],
             "Completionist": row["Completionist Notes"],
@@ -273,6 +274,7 @@ class HowLongToBeatImporter:
             status=self._determine_status(row),
             start_date=self._parse_hltb_date(row["Start Date"]),
             end_date=self._parse_hltb_date(row["Completion Date"]),
+            review=row.get("Review Notes") or "",
             notes=self._format_notes(row),
         )
         instance._history_date = updated_at

@@ -60,7 +60,9 @@ class GoodReadsImporter:
     def import_data(self):
         """Import all GoodReads data from the CSV file."""
         try:
-            decoded_file = self.file.read().decode("utf-8").splitlines()
+            decoded_file = (
+                self.file.read().decode("utf-8-sig").splitlines(keepends=True)
+            )
         except UnicodeDecodeError as e:
             msg = "Invalid file format. Please upload a CSV file."
             raise MediaImportError(msg) from e
@@ -262,6 +264,7 @@ class GoodReadsImporter:
             progress=book_progress,
             status=book_status,
             end_date=date_rated,
+            review=row.get("My Review") or "",
             notes=row["Private Notes"],
         )
         instance._history_date = most_recent_date or timezone.now()

@@ -179,7 +179,6 @@ class ImportTrakt(TestCase):
     @patch("integrations.imports.trakt.TraktImporter._get_metadata")
     def test_process_comments(self, mock_get_metadata, mock_make_request):
         """Test processing paginated comments from Trakt."""
-        # First page with one comment
         first_page = [
             {
                 "type": "movie",
@@ -187,6 +186,15 @@ class ImportTrakt(TestCase):
                 "comment": {
                     "comment": "Great movie!",
                     "updated_at": "2023-01-01T00:00:00.000Z",
+                },
+            },
+            {
+                "type": "movie",
+                "movie": {"title": "Commented Movie", "ids": {"tmdb": 123}},
+                "comment": {
+                    "review": True,
+                    "comment": "A careful review.",
+                    "updated_at": "2023-01-02T00:00:00.000Z",
                 },
             },
         ]
@@ -211,6 +219,7 @@ class ImportTrakt(TestCase):
         self.assertEqual(len(trakt_importer.bulk_media[MediaTypes.MOVIE.value]), 1)
         movie_obj = trakt_importer.bulk_media[MediaTypes.MOVIE.value][0]
         self.assertEqual(movie_obj.notes, "Great movie!")
+        self.assertEqual(movie_obj.review, "A careful review.")
 
     @patch("integrations.imports.trakt.TraktImporter._get_paginated_data")
     @patch("integrations.imports.trakt.TraktImporter._make_api_request")

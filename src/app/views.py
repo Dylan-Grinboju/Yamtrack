@@ -846,7 +846,11 @@ def episode_save(request):
         )
 
     created.append(
-        related_season.watch(episode_number, form.cleaned_data["end_date"]),
+        related_season.watch(
+            episode_number,
+            form.cleaned_data["end_date"],
+            review=form.cleaned_data["review"],
+        ),
     )
 
     text = f"Watched S{season_number:02d}E{episode_number:02d}"

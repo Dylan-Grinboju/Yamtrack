@@ -150,6 +150,11 @@ urlpatterns = [
         views_library.saved_view_delete,
         name="saved_view_delete",
     ),
+    path(
+        "episode_review/<int:instance_id>",
+        views_episodes.episode_review,
+        name="episode_review",
+    ),
     path("episode_score", views_episodes.episode_score, name="episode_score"),
     path("episodes_bulk", views_episodes.episodes_bulk, name="episodes_bulk"),
     path("episodes_undo", views_episodes.episodes_undo, name="episodes_undo"),

@@ -20,12 +20,12 @@
     {{ form.media_id }}
     {{ form.season_number }}
 
-    {% with total_fields=form.fields|length %}
-      {% if total_fields > 8 %}<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">{% endif %}
+    {% with total_fields=form.visible_fields|length %}
+      {% if total_fields > 4 %}<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">{% endif %}
 
         {% for field in form %}
-          {% if field.name != 'notes' and field.name != 'instance_id' and field.name != 'media_type' and field.name != 'source' and field.name != 'media_id' and field.name != 'season_number' %}
-            <div class="mb-5 {% if field.name == 'status' and total_fields|divisibleby:2 %}sm:col-span-2{% endif %}">
+          {% if field.name != 'review' and field.name != 'notes' and not field.is_hidden %}
+            <div class="mb-5 {% if field.name == 'status' and not total_fields|divisibleby:2 %}sm:col-span-2{% endif %}">
               <label class="block text-sm font-medium mb-1 text-gray-300"
                      for="{{ field.id_for_label }}">{{ field.label }}</label>
               <div class="relative">
@@ -56,8 +56,14 @@
           {% endif %}
         {% endfor %}
 
-        {% if total_fields > 8 %}</div>{% endif %}
+        {% if total_fields > 4 %}</div>{% endif %}
     {% endwith %}
+
+    <div class="mb-5">
+      <label class="block text-sm font-medium mb-1 text-gray-300"
+             for="{{ form.review.id_for_label }}">{{ form.review.label }}</label>
+      {{ form.review|add_class:"w-full p-2 bg-[#39404b] rounded-md text-white border border-gray-600 focus:outline-none focus:ring-2 focus:ring-[#4a9eff]" }}
+    </div>
 
     {% if form.notes %}
       <div class="mb-5">

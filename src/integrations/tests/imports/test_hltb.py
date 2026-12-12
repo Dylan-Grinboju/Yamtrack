@@ -1,3 +1,4 @@
+from csv import DictReader
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -15,6 +16,23 @@ mock_path = Path(__file__).resolve().parent.parent / "mock_data"
 app_mock_path = (
     Path(__file__).resolve().parent.parent.parent.parent / "app" / "tests" / "mock_data"
 )
+
+
+class GameReviewTests(TestCase):
+    """Map HLTB review text independently of game notes and rating."""
+
+    def test_game_review(self):
+        """Keep general notes separate from the review."""
+        with (mock_path / "import_hltb_game.csv").open(encoding="utf-8") as file:
+            row = next(DictReader(file))
+        row["Review Notes"] = "Great sound design."
+        row["General Notes"] = "Try hard mode"
+        user = get_user_model().objects.create_user("player")
+        importer = hltb.HowLongToBeatImporter(None, user, "new")
+        game = importer._create_media_instance(None, row)
+        self.assertEqual(game.review, "Great sound design.")
+        self.assertEqual(game.notes, "General: Try hard mode")
+        self.assertEqual(game.score, 7)
 
 
 class ImportHowLongToBeat(TestCase):

@@ -873,6 +873,7 @@ class Media(models.Model):
     )
     start_date = models.DateTimeField(null=True, blank=True)
     end_date = models.DateTimeField(null=True, blank=True)
+    review = models.TextField(blank=True, default="")
     notes = models.TextField(blank=True, default="")
 
     class Meta:
@@ -1588,20 +1589,21 @@ class Season(Media):
         else:
             logger.info("No more episodes to watch.")
 
-    def watch(self, episode_number, end_date):
+    def watch(self, episode_number, end_date, *, review=""):
         """Create or add a repeat to an episode of the season."""
         item = self.get_episode_item(episode_number)
 
         # watching an episode that was marked as skipped replaces the marker
         skipped = Episode.objects.filter(related_season=self, item=item, skipped=True)
-        score = skipped.values_list("score", flat=True).first()
+        marker = skipped.first()
         skipped.delete()
 
         episode = Episode.objects.create(
             related_season=self,
             item=item,
             end_date=end_date,
-            score=score,
+            score=marker.score if marker else None,
+            review=review or (marker.review if marker else ""),
         )
         logger.info(
             "%s created successfully.",
@@ -1609,7 +1611,7 @@ class Season(Media):
         )
         return episode
 
-    def skip(self, episode_number):
+    def skip(self, episode_number, *, review=""):
         """Mark an episode as skipped, unless it was already watched."""
         item = self.get_episode_item(episode_number)
 
@@ -1620,6 +1622,7 @@ class Season(Media):
             related_season=self,
             item=item,
             end_date=None,
+            review=review,
             skipped=True,
         )
         logger.info("%s marked as skipped.", episode)
@@ -1820,6 +1823,7 @@ class Episode(models.Model):
             MaxValueValidator(10),
         ],
     )
+    review = models.TextField(blank=True, default="")
     # A skipped episode counts towards progress and completion, but not
     # towards watch time, activity or the number of times it was watched.
     skipped = models.BooleanField(default=False)
@@ -1841,6 +1845,10 @@ class Episode(models.Model):
     def save(self, *args, **kwargs):
         """Save the episode instance."""
         super().save(*args, **kwargs)
+
+        # Editing a review should never change watch progress.
+        if kwargs.get("update_fields") == {"review"}:
+            return
 
         season_number = self.item.season_number
         tv_with_seasons_metadata = providers.services.get_media_metadata(

@@ -215,6 +215,7 @@ class MediaForm(forms.ModelForm):
             "status",
             "start_date",
             "end_date",
+            "review",
             "notes",
         ]
         widgets = {
@@ -228,6 +229,9 @@ class MediaForm(forms.ModelForm):
             "end_date": forms.DateTimeInput(attrs={"type": "datetime-local"})
             if settings.TRACK_TIME
             else forms.DateInput(attrs={"type": "date"}),
+            "review": forms.Textarea(
+                attrs={"placeholder": "Write your review...", "rows": "4"},
+            ),
             "notes": forms.Textarea(
                 attrs={"placeholder": "Add any notes or comments...", "rows": "5"},
             ),
@@ -269,6 +273,7 @@ class MovieForm(MediaForm):
             "status",
             "start_date",
             "end_date",
+            "review",
             "notes",
         ]
 
@@ -338,7 +343,7 @@ class TvForm(MediaForm):
         """Bind form to model."""
 
         model = TV
-        fields = ["score", "status", "notes"]
+        fields = ["score", "status", "review", "notes"]
 
 
 class SeasonForm(MediaForm):
@@ -353,6 +358,7 @@ class SeasonForm(MediaForm):
         fields = [
             "score",
             "status",
+            "review",
             "notes",
         ]
 
@@ -364,7 +370,7 @@ class EpisodeForm(forms.ModelForm):
         """Bind form to model."""
 
         model = Episode
-        fields = ("end_date",)
+        fields = ("end_date", "review")
         widgets = {
             "end_date": forms.DateInput(attrs={"type": "date"}),
         }

@@ -323,10 +323,59 @@ class EpisodeActionsTests(TestCase):
 
         self.assertEqual(self.numbers(), [3])
 
+    def test_review_belongs_to_one_watch(self):
+        """Writing and clearing a review must not log another watch."""
+        self.client.post(
+            reverse("episode_save"),
+            {**self.post_data, "episode_number": 2, "review": "First watch"},
+        )
+        first = Episode.objects.get()
+        self.assertEqual(first.review, "First watch")
+        repeat = self.season.watch(2, timezone.now())
+        self.season.watch(5, timezone.now())
+        url = reverse("episode_review", args=[first.pk])
+        for review in ("I changed my mind.", ""):
+            self.client.post(url, {"review": review})
+            first.refresh_from_db()
+            self.season.refresh_from_db()
+            self.assertEqual(first.review, review)
+            self.assertIsNone(first.end_date)
+            self.assertEqual(self.season.status, Status.COMPLETED)
+            self.assertEqual(self.season.episodes.count(), 3)
+            repeat.refresh_from_db()
+            self.assertEqual(repeat.review, "")
+
+    def test_review_survives_skip_then_watch(self):
+        """The single-episode dialog can record a review with either action."""
+        self.client.post(
+            reverse("episodes_bulk"),
+            {
+                **self.post_data,
+                "action": "skip",
+                "episode_numbers": "2",
+                "review": "OK",
+            },
+        )
+        self.assertEqual(Episode.objects.get(skipped=True).review, "OK")
+        self.assertEqual(self.season.watch(2, None).review, "OK")
+
+    def test_review_ownership(self):
+        """Only the owner can change an episode review."""
+        entry = self.season.watch(1, None, review="Mine")
+        other = get_user_model().objects.create_user(**OTHER_CREDENTIALS)
+        self.client.force_login(other)
+        response = self.client.post(
+            reverse("episode_review", args=[entry.pk]),
+            {"review": "Changed"},
+        )
+        self.assertEqual(response.status_code, 404)
+        entry.refresh_from_db()
+        self.assertEqual(entry.review, "Mine")
+
     def test_season_page_shows_episode_tools(self):
         """The season page offers the bulk editor, ratings and skipped state."""
         episodes.skip_many(self.season, [1])
-        self.season.watch(2, timezone.now())
+        self.season.watch(2, timezone.now(), review="My episode review")
         url = reverse(
             "season_details",
             kwargs={
@@ -342,6 +391,7 @@ class EpisodeActionsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Bulk edit")
         self.assertContains(response, "Rate this episode")
+        self.assertContains(response, "My episode review")
         self.assertContains(response, "Skipped")
 
     def test_history_says_skipped(self):

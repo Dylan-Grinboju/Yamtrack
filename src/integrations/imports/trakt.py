@@ -652,10 +652,11 @@ class TraktImporter:
 
         for entry in full_comments:
             try:
+                field = "review" if entry["comment"].get("review") else "notes"
                 self._process_generic_entry(
                     entry,
                     "comment",
-                    {"notes": entry["comment"]["comment"]},
+                    {field: entry["comment"]["comment"]},
                 )
             except Exception as e:
                 msg = f"Error processing comment entry: {entry}"

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -14,6 +15,7 @@ from app.models import (
     Movie,
     Season,
 )
+from integrations.exports import generate_rows
 from integrations.imports import (
     yamtrack,
 )
@@ -45,6 +47,23 @@ class ImportYamtrack(TestCase):
             Episode.objects.filter(related_season__user=self.user).count(),
             24,
         )
+
+    def test_reviews_round_trip(self):
+        """Old CSVs default to blank. New exports preserve multiline reviews."""
+        movie = Movie.objects.get(user=self.user)
+        self.assertEqual(movie.review, "")
+        review = 'Good, "really good".\nSecond line.'
+        Movie.objects.filter(pk=movie.pk).update(review=review, notes="Private")
+        Episode.objects.filter(related_season__user=self.user).update(review=review)
+        backup = BytesIO("".join(generate_rows(self.user)).encode())
+        other = get_user_model().objects.create_user(username="restore")
+        _, warnings = yamtrack.importer(backup, other, "new")
+        self.assertEqual(warnings, "")
+        restored = Movie.objects.get(user=other)
+        self.assertEqual(restored.review, review)
+        self.assertEqual(restored.notes, "Private")
+        episodes = Episode.objects.filter(related_season__user=other)
+        self.assertEqual(episodes.filter(review=review).count(), 24)
 
     def test_historical_records(self):
         """Test historical records creation during import."""
