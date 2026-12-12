@@ -129,6 +129,9 @@ main > .container:not(:has(.f-page)) { padding-inline: clamp(16px, 4vw, 42px); }
 .f-check { width:36px; border-radius:50%; border:1px solid #c5b5a7; color:var(--muted); }
 .f-check:hover { color:var(--surface); background:var(--wine); border-color:var(--wine); }
 .f-posters { padding:16px 0 8px; display:flex; gap:16px; overflow:auto; scrollbar-width:thin; }
+.f-posters.can-drag { user-select:none; -webkit-user-select:none; cursor:grab; }
+.f-posters.can-drag a { cursor:grab; }
+.f-posters.dragging, .f-posters.dragging * { cursor:grabbing; }
 .f-posters article { flex:0 0 calc((100% - 32px) / 3); min-width:0; }
 .f-posters strong { display:block; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; margin:9px 0 2px; }
 .f-posters img { height:clamp(155px,16vw,200px); width:100%; object-position: center 36%; }

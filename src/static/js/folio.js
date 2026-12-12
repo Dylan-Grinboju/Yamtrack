@@ -39,6 +39,50 @@
     document.fonts.ready.then(measure);
   }
 
+  function initPremieres(row) {
+    let start;
+    let dragged = false;
+    const measure = () => row.classList.toggle('can-drag', row.scrollWidth > row.clientWidth);
+    new ResizeObserver(measure).observe(row);
+    measure();
+
+    row.addEventListener('pointerdown', e => {
+      dragged = false;
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !row.classList.contains('can-drag')) return;
+      // Leave the scrollbar itself and touch swipes to the browser.
+      if (e.clientY >= row.getBoundingClientRect().top + row.clientHeight) return;
+      start = { id: e.pointerId, x: e.clientX, y: e.clientY, left: row.scrollLeft };
+      // Keep ordinary clicks on their original link or watch button.
+      e.target.setPointerCapture(e.pointerId);
+    });
+    row.addEventListener('dragstart', e => {
+      if (start) e.preventDefault();
+    });
+    row.addEventListener('pointermove', e => {
+      if (start?.id !== e.pointerId) return;
+      const dx = e.clientX - start.x;
+      if (!dragged) {
+        if (Math.hypot(dx, e.clientY - start.y) < 6) return;
+        dragged = true;
+        row.classList.add('dragging');
+      }
+      row.scrollLeft = start.left - dx;
+    });
+    const finish = e => {
+      if (start?.id !== e.pointerId) return;
+      start = null;
+      row.classList.remove('dragging');
+    };
+    row.addEventListener('pointerup', finish);
+    row.addEventListener('pointercancel', finish);
+    row.addEventListener('lostpointercapture', finish);
+    row.addEventListener('click', e => {
+      if (!dragged || !e.detail) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  }
+
   function openDialog(dialog) {
     one('.f-dialog[open]')?.close();
     dialog.showModal();
@@ -180,7 +224,10 @@
       search(true);
     }
   });
-  const init = root => all('.f-states', root).forEach(initRail);
+  const init = root => {
+    all('.f-states', root).forEach(initRail);
+    all('.f-posters', root).forEach(initPremieres);
+  };
   init(document);
   document.addEventListener('htmx:load', e => {
     if (e.detail.elt === document.body) init(document);

@@ -4,10 +4,12 @@ from unittest.mock import patch
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings
+from django.utils import timezone
 from playwright.sync_api import expect, sync_playwright
 
 from app.models import Book, Item, Status
 from app.tests import fakes
+from events.models import Event
 from lists.models import CustomList
 from users.models import User
 
@@ -17,7 +19,7 @@ class FolioBrowserTests(StaticLiveServerTestCase):
     """Drive the real page including HTMX, the rating picker and the scroll rail."""
 
     def setUp(self):
-        """Use local fixtures and an authenticated browser."""
+        """Create local fixtures before Playwright starts its event loop."""
         self.enterContext(patch.object(Item, "fetch_releases"))
         user = User.objects.create_user("reader")
         self.client.force_login(user)
@@ -27,6 +29,9 @@ class FolioBrowserTests(StaticLiveServerTestCase):
             status=Status.PLANNING,
         )
         CustomList.objects.create(owner=user, name="Book club")
+
+    def open_page(self):
+        """Start an authenticated browser with the test client's session."""
         playwright = self.enterContext(sync_playwright())
         self.browser = playwright.chromium.launch()
         self.addCleanup(self.browser.close)
@@ -44,10 +49,55 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         self.page.route("**/example.com/**", lambda route: route.abort())
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        return self.page
+
+    def test_drag_premieres(self):
+        """Dragging scrolls the row without opening a show or marking it watched."""
+        fakes.patch_metadata(self)
+        for number in range(6):
+            season = fakes.make_season(self.book.user, str(100 + number))
+            Event.objects.create(
+                item=season.item, content_number=1, datetime=timezone.now()
+            )
+        page = self.open_page()
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.goto(self.live_server_url)
+        row = page.locator(".f-posters")
+        posters = row.locator("img")
+        expect(posters).to_have_count(6)
+        expect(posters.first).to_have_css("cursor", "grab")
+        # Observe actual clicks without contacting a metadata provider.
+        row.evaluate("""el => {
+            el.addEventListener('click', event => {
+                event.preventDefault();
+                el.dataset.clicked = event.target.closest('a,button').tagName;
+            });
+        }""")
+
+        def drag(target, distance):
+            rect = target.bounding_box()
+            x = rect["x"] + rect["width"] / 2
+            y = rect["y"] + rect["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + distance, y, steps=10)
+            page.mouse.up()
+
+        drag(posters.nth(1), -190)
+        self.assertAlmostEqual(row.evaluate("el => el.scrollLeft"), 190, delta=1)
+        button = row.locator("button").nth(1)
+        drag(button, 240)
+        self.assertEqual(row.evaluate("el => el.scrollLeft"), 0)
+        self.assertIsNone(row.get_attribute("data-clicked"))
+        button.click()
+        expect(row).to_have_attribute("data-clicked", "BUTTON")
+        drag(posters.first, 2)
+        expect(row).to_have_attribute("data-clicked", "A")
+        self.assertEqual(self.errors, [])
 
     def test_library_flows(self):
         """Scroll to DNF, rate, save to a list and start a book."""
-        page = self.page
+        page = self.open_page()
         page.goto(f"{self.live_server_url}/reader/book")
         rail = page.locator(".f-states")
         self.assertTrue(
