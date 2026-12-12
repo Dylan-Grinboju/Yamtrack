@@ -126,9 +126,7 @@ class User(AbstractUser):
     """Custom user model."""
 
     is_demo = models.BooleanField(default=False)
-    theme = models.CharField(
-        max_length=40, choices=theme_choices, default="matte-black"
-    )
+    theme = models.CharField(max_length=40, choices=theme_choices, default="folio")
 
     profile_private = models.BooleanField(
         default=True, help_text="Toggle profile visibility to anonymous users"

@@ -23,7 +23,10 @@ class IntegrationTest(StaticLiveServerTestCase):
     def setUp(self):
         """Set up test data for CustomList model."""
         self.credentials = {"username": "test", "password": "12345"}
-        self.user = get_user_model().objects.create_user(**self.credentials)
+        # This flow exercises the original sidebar, global search and Home shelves.
+        self.user = get_user_model().objects.create_user(
+            **self.credentials, theme="classic"
+        )
         self.page.goto(f"{self.live_server_url}/")
         self.page.get_by_placeholder("Enter your username").fill(
             self.credentials["username"],

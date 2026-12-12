@@ -1,0 +1,23 @@
+<div class="f-between">
+  <div class="f-identity">
+    <img src="{{ item.image|default:IMG_NONE }}" alt="">
+    <strong>{{ item.title }}</strong>
+  </div>
+  <button data-close aria-label="Close">{% include "app/icons/x.svg" %}</button>
+</div>
+<h2>Save to lists</h2>
+<form method="post" action="{% url 'memberships' item.pk %}?next={{ request.GET.return_url|urlencode }}">
+  {% csrf_token %}
+  <input type="search" data-find-list placeholder="Find a list" aria-label="Find a list">
+  <div class="f-members">
+    {% for group in custom_lists %}
+      {% if group.has_item %}<input type="hidden" name="initial" value="{{ group.pk }}">{% endif %}
+      <label>
+        <span>{{ group.name }}{% if group.collaborators.all %}<small> · Shared</small>{% endif %}</span>
+        <input type="checkbox" name="selected" value="{{ group.pk }}" {% if group.has_item %}checked{% endif %}>
+      </label>
+    {% endfor %}
+  </div>
+  <label>New list<input name="new_list" placeholder="Optional list name" maxlength="255"></label>
+  <div class="f-between"><a class="f-link" href="{% url 'lists' %}">Manage lists →</a><button class="f-btn f-primary">Save changes</button></div>
+</form>

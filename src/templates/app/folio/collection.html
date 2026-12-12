@@ -1,0 +1,5 @@
+<a class="f-collection" href="{% querystring collection=group.pk status='All' view=None page=None search=None %}">
+  <span>{% for cover in group.covers %}<img loading="lazy" src="{{ cover.item.image|default:IMG_NONE }}" alt="">{% endfor %}</span>
+  <strong>{{ group.name }}</strong>
+  <small>{{ group.matching }}{% if group.collaborators.all %} · Shared{% endif %}</small>
+</a>

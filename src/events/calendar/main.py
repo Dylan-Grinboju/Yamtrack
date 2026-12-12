@@ -83,6 +83,9 @@ def save_events(events_bulk):
             if key in existing_with_content:
                 existing_event = existing_with_content[key]
                 existing_event.datetime = event.datetime
+                existing_event.episode_title = event.episode_title
+                existing_event.episode_image = event.episode_image
+                existing_event.episode_minutes = event.episode_minutes
                 to_update.append(existing_event)
             else:
                 to_create.append(event)
@@ -97,7 +100,9 @@ def save_events(events_bulk):
         Event.objects.bulk_create(to_create)
 
     if to_update:
-        Event.objects.bulk_update(to_update, ["datetime"])
+        Event.objects.bulk_update(
+            to_update, ["datetime", "episode_title", "episode_image", "episode_minutes"]
+        )
 
     logger.info(
         "Successfully processed %d events (%d created, %d updated)",

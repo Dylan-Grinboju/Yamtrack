@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load app_tags %}
+{% block title %}Home · Yamtrack{% endblock title %}
+{% block content %}
+  <div class="f-page f-home">
+    {% if user.tv_enabled %}
+      <div class="f-heading">
+        <h1>Up next on TV</h1>
+        <a class="f-link" href="{% url 'medialist' user.username 'tv' %}?status=All">All shows →</a>
+      </div>
+      <div class="f-shows">
+        <section>
+          <h3>Continue watching</h3>
+          <div class="f-episodes">
+            {% for show in continuing %}
+              {% with event=show.next_up %}
+                <div class="f-episode">
+                  <img loading="lazy" src="{{ event.episode_image|default:show.item.image|default:IMG_NONE }}" alt="">
+                  <div class="f-title">
+                    <a href="{{ event.item|media_url }}">{{ show.item.title }}</a>
+                    <small><b>{{ event.code }}</b> {{ event.episode_title }}</small>
+                  </div>
+                  {% if event.episode_minutes %}<small class="f-minutes">{{ event.episode_minutes }} min</small>{% endif %}
+                  {% include "app/folio/check.html" %}
+                </div>
+              {% endwith %}
+            {% empty %}
+              <p class="f-quiet">No released episodes waiting.</p>
+            {% endfor %}
+          </div>
+        </section>
+        <section>
+          <h3>Series &amp; season premieres</h3>
+          <div class="f-posters">
+            {% for show in premieres %}
+              {% with event=show.next_up %}
+                <article>
+                  <a href="{{ event.item|media_url }}"><img src="{{ show.item.image|default:IMG_NONE }}" loading="lazy" alt="">
+                    <strong>{{ show.item.title }}</strong></a>
+                  <div class="f-between"><b>{{ event.code }}</b>{% include "app/folio/check.html" %}</div>
+                </article>
+              {% endwith %}
+            {% empty %}
+              <p class="f-quiet">No premieres waiting.</p>
+            {% endfor %}
+          </div>
+        </section>
+      </div>
+    {% endif %}
+    {% if user.book_enabled %}
+      <section class="f-reading">
+        <div>
+          <h2>Currently reading</h2>
+          <a class="f-link" href="{% url 'medialist' user.username 'book' %}?status=All">All books →</a>
+        </div>
+        {% if current_book %}
+          {% include "app/folio/current.html" with entry=current_book %}
+        {% else %}
+          <a class="f-link" href="{% url 'medialist' user.username 'book' %}?status=All">Choose a book →</a>
+        {% endif %}
+      </section>
+    {% endif %}
+    <div class="f-heading">
+      <h2>Coming soon</h2>
+      <a class="f-link" href="{% url 'calendar' %}">Calendar {% include "app/icons/calendar.svg" %}</a>
+    </div>
+    <div class="f-soon">
+      {% for kind, group in release_groups.items %}
+        <section>
+          <a href="{% url 'medialist' user.username kind %}?view=Coming+soon" class="f-link">{% icon kind False %}{{ group.label }} ›</a>
+          {% for release in group.items %}
+            <a href="{{ release.item|media_url }}" class="f-release">
+              <img src="{{ release.item.image|default:IMG_NONE }}" alt="" loading="lazy">
+              <div class="f-title"><strong>{{ release.item.title }}</strong>
+                <small>{{ release.date|date:"M j" }}{% if release.code %} · {{ release.code }}{% endif %}</small>
+              </div>
+            </a>
+          {% empty %}
+            <p class="f-quiet">No dates yet</p>
+          {% endfor %}
+        </section>
+      {% empty %}
+        <a class="f-link" href="{% url 'preferences' %}">Choose your libraries →</a>
+      {% endfor %}
+    </div>
+    <a class="f-link f-shelves" href="{% url 'home' %}?shelf=in-progress">All shelves →</a>
+    {% include "app/folio/dialogs.html" %}
+  </div>
+{% endblock content %}

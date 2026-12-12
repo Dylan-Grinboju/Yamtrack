@@ -1,0 +1,13 @@
+{% load app_tags %}
+<div class="f-current">
+  <img src="{{ entry.item.image|default:IMG_NONE }}" alt="">
+  <div class="f-title">
+    <a href="{{ entry.item|media_url }}">{{ entry.item.title }}</a>
+    {% include "app/folio/subtitle.html" %}
+  </div>
+  <div class="f-actions">
+    {% include "app/folio/action.html" with value=Status.COMPLETED label="Mark finished" primary=True %}
+    {% include "app/folio/status.html" with label="Reading" %}
+    {% if folio %}{% include "app/folio/buttons.html" %}{% endif %}
+  </div>
+</div>

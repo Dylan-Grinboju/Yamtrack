@@ -1,0 +1,20 @@
+{% load app_tags %}
+{% if entry.release %}
+  <small><b>{{ entry.release.date|date:"M j" }}</b> {{ entry.release.code }}</small>
+{% elif entry.next_up %}
+  <small><b>{{ entry.next_up.code }}</b> {{ entry.next_up.episode_title }}</small>
+{% elif entry.upcoming %}
+  <small><b>{{ entry.upcoming.code }}</b> {{ entry.upcoming.datetime|date:"M j" }}</small>
+{% elif entry.item.people or entry.item.studios or entry.item.release_date or entry.time_left or entry.repeats > 1 %}
+  <small>
+    {% if entry.item.media_type == 'book' and entry.item.people %}
+      {{ entry.item.people.0.name|default:entry.item.people.0 }}
+    {% elif entry.item.studios %}
+      {{ entry.item.studios.0 }}
+    {% elif entry.item.release_date %}
+      {{ entry.item.release_date|date:"Y" }}
+    {% endif %}
+    {% if entry.time_left.minutes %} ~{{ entry.time_left.minutes|duration_estimate }}{% endif %}
+    {% if entry.repeats > 1 %} · {{ entry.repeats }} entries{% endif %}
+  </small>
+{% endif %}

@@ -2,6 +2,7 @@
 
 from django.conf import settings
 
+from app.folio import TABS
 from app.models import MediaTypes, Sources, Status, UserMessage
 from users.themes import get_theme
 
@@ -10,6 +11,11 @@ def export_vars(request):
     """Export variables to templates."""
     return {
         "home_layout": get_theme(request.user).layout,
+        "folio_tabs": {
+            kind: label
+            for kind, label in TABS.items()
+            if getattr(request.user, f"{kind}_enabled", False)
+        },
         "REGISTRATION": settings.REGISTRATION,
         "REDIRECT_LOGIN_TO_SSO": settings.REDIRECT_LOGIN_TO_SSO,
         "IMG_NONE": settings.IMG_NONE,

@@ -1,0 +1,7 @@
+{% load app_tags %}
+<button class="f-status" data-state="{{ entry.status }}" data-label="{% firstof label entry.label %}"
+        data-kind="{{ entry.item.media_type }}" data-id="{{ entry.pk }}" data-title="{{ entry.item.title }}"
+        data-url="{% url 'folio_status' entry.item.media_type entry.pk %}?next={{ request.get_full_path|urlencode }}"
+        data-track="{% media_view_url 'track_modal' entry.item %}" aria-label="Change status for {{ entry.item.title }}">
+  {% firstof label entry.label %}{% include "app/icons/chevron-down.svg" %}
+</button>

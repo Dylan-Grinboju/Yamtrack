@@ -1,0 +1,11 @@
+<form method="post" action="{% url 'folio_status' entry.item.media_type entry.pk %}?next={{ request.get_full_path|urlencode }}"
+      {% if entry.item.media_type == 'book' and value == Status.IN_PROGRESS and current_book and current_book.pk != entry.pk %}
+        data-confirm="Start {{ entry.item.title }} and move {{ current_book.item.title }} to Paused?"
+      {% endif %}>
+  {% csrf_token %}
+  {% if current_book %}<input type="hidden" name="replace" value="{{ current_book.pk }}">{% endif %}
+  <button name="status" value="{{ value }}" class="{% if primary %}f-btn f-primary{% else %}f-btn{% endif %}"
+          {% if value == 'Next to read' and not available %}disabled title="Your shortlist is full"{% endif %}>
+    {% if primary %}{% include "app/icons/checkmark.svg" %}{% endif %}{{ label }}
+  </button>
+</form>

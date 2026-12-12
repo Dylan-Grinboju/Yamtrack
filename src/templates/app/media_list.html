@@ -8,6 +8,12 @@
 {% endblock title %}
 
 {% block content %}
+  {% if folio %}
+    {% include "app/folio/library.html" %}
+  {% else %}
+  {% if home_layout == "folio" and request.user == target_user %}
+    <a href="{% url 'medialist' target_user.username media_type %}" class="f-link">← Library</a>
+  {% endif %}
   <h1 class="text-3xl font-bold mb-6">
     {% if request.user != target_user %}{{ target_user.username }}'s{% endif %}
     {{ media_type|media_type_readable_plural }}
@@ -426,6 +432,7 @@
       </div>
     </div>
   </div>
+  {% endif %}
 {% endblock content %}
 
 {% block sidebar_own_media %}

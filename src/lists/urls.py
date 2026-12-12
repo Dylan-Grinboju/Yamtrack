@@ -34,4 +34,5 @@ urlpatterns = [
     path("list/edit", views.edit, name="list_edit"),
     path("list/delete", views.delete, name="list_delete"),
     path("list_item_toggle", views.list_item_toggle, name="list_item_toggle"),
+    path("lists/membership/<int:item_id>", views.memberships, name="memberships"),
 ]

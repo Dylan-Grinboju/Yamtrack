@@ -1,0 +1,6 @@
+<form method="post" action="{% url 'folio_watched' show.pk event.pk %}?next={{ request.get_full_path|urlencode }}">
+  {% csrf_token %}
+  <button class="f-check" title="Mark {{ show.item.title }} {{ event.code }} watched" aria-label="Mark {{ show.item.title }} {{ event.code }} watched">
+    {% include "app/icons/checkmark.svg" %}
+  </button>
+</form>

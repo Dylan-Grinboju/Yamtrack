@@ -255,7 +255,7 @@ class MediaManager(models.Manager):
             row_number=Window(
                 expression=RowNumber(),
                 partition_by=[F("item")],
-                order_by=F("created_at").desc(),
+                order_by=[F("created_at").desc(), F("pk").desc()],
             ),
         ).filter(row_number=1)
 
@@ -390,6 +390,10 @@ class MediaManager(models.Manager):
 
     def _sort_generic_media_list(self, queryset, sort_filter):
         """Apply generic sorting logic for all media types."""
+        # Several entries can share the same clock tick during a bulk import.
+        if sort_filter == "created_at":
+            return queryset.order_by("-created_at", "-pk")
+
         # Handle sorting by date fields with special null handling
         if sort_filter in ("start_date", "end_date"):
             # For start_date, sort ascending (earliest first)
@@ -1973,6 +1977,30 @@ class Book(Media):
     """Model for books."""
 
     tracker = FieldTracker()
+
+    def save(self, *args, **kwargs):
+        """Take a book off the shortlist once it leaves the backlog."""
+        left_backlog = (
+            self.tracker.has_changed("status") and self.status != Status.PLANNING
+        )
+        super().save(*args, **kwargs)
+        if left_backlog:
+            ReadingPick.objects.filter(book=self).delete()
+
+
+class ReadingPick(models.Model):
+    """A handpicked backlog entry. Insertion order is the reading order."""
+
+    book = models.OneToOneField(Book, on_delete=models.CASCADE)
+
+    class Meta:
+        """Keep the oldest selection first."""
+
+        ordering = ["id"]
+
+    def __str__(self):
+        """Return the shortlisted book title."""
+        return str(self.book)
 
 
 class Comic(Media):

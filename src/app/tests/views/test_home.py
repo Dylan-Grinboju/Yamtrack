@@ -26,7 +26,9 @@ class HomeViewTests(TestCase):
     def setUp(self):
         """Create a user and log in."""
         self.credentials = {"username": "test", "password": "12345"}
-        self.user = get_user_model().objects.create_user(**self.credentials)
+        self.user = get_user_model().objects.create_user(
+            **self.credentials, theme="matte-black"
+        )
         self.client.login(**self.credentials)
         self.metadata_patcher = patch("app.providers.services.get_media_metadata")
         self.mock_get_media_metadata = self.metadata_patcher.start()

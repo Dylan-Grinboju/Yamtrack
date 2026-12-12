@@ -1,0 +1,51 @@
+{% load app_tags %}
+<dialog class="f-dialog" id="folio-collections">
+  <div class="f-between"><h2>Custom lists</h2>
+    <button data-close aria-label="Close">{% include "app/icons/x.svg" %}</button></div>
+  {% for group in collections %}{% include "app/folio/collection.html" %}{% empty %}
+    <p class="f-quiet">Use the bookmark on a title to save it to a list.</p>
+  {% endfor %}
+  <div class="f-between"><a class="f-link" href="{% url 'lists' %}">All lists →</a>
+    <button class="f-btn" data-open="folio-new">＋ New list</button></div>
+</dialog>
+<dialog id="folio-new" class="f-dialog">
+  <div class="f-between"><h2>New list</h2>
+    <button data-close aria-label="Close">{% include "app/icons/x.svg" %}</button></div>
+  <form method="post" action="{% url 'list_create' %}?next={% url 'lists' %}">
+    {% csrf_token %}
+    <label>List name<input name="name" maxlength="255" required></label>
+    <label>Description<textarea name="description" rows="2"></textarea></label>
+    <p class="f-quiet">Add titles and collaborators from Lists.</p>
+    <button class="f-btn f-primary">Create list</button>
+  </form>
+</dialog>
+<dialog id="folio-tools" class="f-dialog">
+  <div class="f-between"><h2>Library tools</h2>
+    <button data-close aria-label="Close">{% include "app/icons/x.svg" %}</button></div>
+  <label>Sort by
+    <select form="f-query" name="sort">
+      {% for key, title in sort_choices %}<option value="{{ key }}" {% if key == current_sort %}selected{% endif %}>{{ title }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Genre
+    <select form="f-query" name="genre">
+      <option value="">All genres</option>
+      {% for genre in facets.genres %}<option {% if genre == filters.genre %}selected{% endif %}>{{ genre }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Year or decade
+    <input form="f-query" name="year" value="{{ filters.year }}" list="folio-years" placeholder="All years">
+    <datalist id="folio-years">{% for decade in facets.decades %}<option value="{{ decade }}"></option>{% endfor %}</datalist>
+  </label>
+  <label><input form="f-query" type="checkbox" name="unrated" value="1" {% if filters.unrated %}checked{% endif %}> Only unrated</label>
+  <button form="f-query" class="f-btn f-primary">Apply</button>
+  {% if pending_metadata %}<p class="f-quiet">Genres and release dates are still being fetched for some titles.</p>{% endif %}
+  <div class="f-tools-links">
+    {% for saved in saved_views %}<a href="{{ request.path }}?{{ saved.params|querystring }}">View · {{ saved.name }}</a>{% endfor %}
+    <a href="{% querystring detailed='1' layout='table' collection=None page=None view=None %}">Detailed table, saved views &amp; bulk edit →</a>
+    <a href="{% url 'rate_queue' %}?type={{ media_type }}">Rate finished titles →</a>
+    <a href="{% url 'random_pick' media_type %}?{{ request.GET.urlencode }}&amp;next={{ request.path|urlencode }}">Random pick →</a>
+    <a href="{% url 'create_entry' %}">Create an entry →</a>
+    {% if media_type == "tv" %}<a href="{% url 'medialist' user.username 'season' %}">All seasons →</a>{% endif %}
+  </div>
+</dialog>

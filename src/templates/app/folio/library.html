@@ -1,0 +1,119 @@
+{% load app_tags %}
+<div class="f-page">
+  <form class="f-heading" method="get" id="f-query">
+    <div><h1>{% if media_type == 'tv' %}TV shows{% else %}{{ tab_label }}{% endif %}</h1>
+      <small>{{ total }} title{{ total|pluralize }}</small></div>
+    <div class="f-toolbar">
+      <input type="hidden" name="status" value="{{ current_status }}">
+      {% if request.GET.view %}<input type="hidden" name="view" value="{{ request.GET.view }}">{% endif %}
+      {% if request.GET.layout %}<input type="hidden" name="layout" value="{{ current_layout }}">{% endif %}
+      {% if collection %}<input type="hidden" name="collection" value="{{ collection.pk }}">{% endif %}
+      <label class="f-find">
+        <button type="button" aria-label="Search {{ tab_label }}" data-local-search>{% include "app/icons/magnifying-glass.svg" %}</button>
+        <input type="search" name="search" placeholder="Search {{ tab_label|lower }}" value="{{ request.GET.search }}" aria-label="Search this library">
+      </label>
+      <div class="f-switch">
+        <a href="{% querystring layout='grid' page=None %}" {% if grid %}aria-current="true"{% endif %} aria-label="Grid view">{% include "app/icons/four-square.svg" %}</a>
+        <a href="{% querystring layout='table' page=None %}" {% if not grid %}aria-current="true"{% endif %} aria-label="List view">{% include "app/icons/list.svg" %}</a>
+      </div>
+      <button type="button" aria-label="Filters and library tools" data-open="folio-tools">{% include "app/icons/horizontal-sliders.svg" %}</button>
+    </div>
+  </form>
+  <div class="f-track">
+    <button data-slide="-1" aria-label="Previous states" hidden>{% include "app/icons/chevron-left.svg" %}</button>
+    <nav class="f-states" aria-label="Filter by status">
+      <a href="{% querystring status='All' view=None page=None %}" {% if active == 'All' %}aria-current="page"{% endif %}>All <span>{{ total }}</span></a>
+      {% for key, label, count in states %}
+        <a href="{% if key == 'Next to read' or key == 'Caught up' or key == 'Coming soon' %}{% querystring view=key status='All' page=None %}{% else %}{% querystring status=key view=None page=None %}{% endif %}"
+           {% if key == active %}aria-current="page"{% endif %}>{{ label }} <span>{{ count }}</span></a>
+      {% endfor %}
+    </nav>
+    <button data-slide="1" aria-label="More states" hidden>{% include "app/icons/chevron-right.svg" %}</button>
+  </div>
+  <div class="f-lists">
+    {% if collection %}
+      <a class="f-link" href="{% querystring collection=None page=None view=None status='All' %}">← All</a>
+      <a class="f-list-name" href="{% url 'list_detail' collection.pk %}?type={{ media_type }}&amp;status=All">{{ collection.name }}</a>
+      <a class="f-link" href="{% url 'list_detail' collection.pk %}?type={{ media_type }}&amp;status=All">Manage list →</a>
+    {% else %}
+      <button type="button" class="f-link" data-open="folio-collections">{% include "app/icons/bookmark.svg" %}
+        <span>Custom lists</span>{% include "app/icons/chevron-down.svg" %}
+      </button>
+      <div>
+        {% for group in collections|slice:":3" %}{% include "app/folio/collection.html" %}{% endfor %}
+      </div>
+      <button type="button" class="f-link" data-open="folio-new">{% include "app/icons/plus.svg" %} New list</button>
+    {% endif %}
+  </div>
+  {% if filters.genre or filters.year or filters.unrated or request.GET.search %}
+    <p class="f-quiet">Showing {{ media_list.paginator.count }} matches
+      {% if request.GET.search %}for “{{ request.GET.search }}”{% endif %}
+      {{ filters.genre }} {{ filters.year }} {% if filters.unrated %}· Unrated{% endif %}
+      <a class="f-link" href="{% querystring search=None genre=None year=None unrated=None page=None %}">Clear filters</a>
+    </p>
+  {% endif %}
+  {% if overview %}
+    <div class="f-books">
+      <section>
+        <h2>Currently reading</h2>
+        {% if current_book %}
+          {% include "app/folio/current.html" with entry=current_book %}
+        {% else %}
+          <p class="f-quiet">Start a book to show it on Home.</p>
+        {% endif %}
+        <div class="f-between"><h2>Next to read</h2>
+          <small>{{ queue|length }} of {{ capacity }} spots</small></div>
+        {% for entry in queue %}
+          {% include "app/folio/entry.html" with position=forloop.counter %}
+        {% empty %}
+          <p class="f-quiet">Choose your next reads from the backlog.</p>
+        {% endfor %}
+        {% if available %}
+          <a href="{% querystring status='Planning' page=None %}" class="f-add">＋ Add from backlog</a>
+        {% endif %}
+      </section>
+      <section>
+        <div class="f-between"><h2>More books</h2>
+          <a class="f-link" href="?status=Planning">Backlog →</a></div>
+        {% for entry in media_list %}
+          {% if entry != current_book and entry.label != 'Next to read' %}{% include "app/folio/entry.html" %}{% endif %}
+        {% empty %}
+          <a class="f-link" href="{{ media_type|sample_search }}">Browse books →</a>
+        {% endfor %}
+      </section>
+    </div>
+  {% else %}
+    <div class="f-between f-library-info">
+      <small>{% if active == 'Caught up' %}All aired episodes watched. New episodes return to Home.
+        {% elif active == 'Dropped' and media_type == 'book' %}Stopped before the end. These books stay out of Finished.
+        {% elif active == 'Dropped' and media_type == 'game' %}Set aside without beating the game.
+        {% elif media_type == 'book' and active == 'Planning' %}{{ available }} spots open in Next to read.
+        {% else %}{{ media_list.paginator.count }} title{{ media_list.paginator.count|pluralize }}{% endif %}</small>
+      <button class="f-link" data-open="folio-tools">{% include "app/icons/arrows-up-down.svg" %} {{ current_sort|no_underscore|title }}</button>
+    </div>
+    <div class="{% if grid %}f-grid{% else %}f-rows{% endif %}">
+      {% for entry in media_list %}
+        {% include "app/folio/entry.html" %}
+      {% empty %}
+        {% if not untracked %}
+          <p class="f-quiet">No titles here yet. <a class="f-link" href="{{ media_type|sample_search }}">Browse {{ tab_label|lower }} →</a></p>
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% if media_list.has_other_pages %}
+    <div class="f-between f-pages">
+      {% if media_list.has_previous %}<a class="f-link" href="{% querystring page=media_list.previous_page_number %}">← Previous</a>{% endif %}
+      <small>Page {{ media_list.number }} of {{ media_list.paginator.num_pages }}</small>
+      {% if media_list.has_next %}<a class="f-link" href="{% querystring page=media_list.next_page_number %}">Next →</a>{% endif %}
+    </div>
+  {% endif %}
+  {% if untracked %}
+    <h2>On this list · Untracked</h2>
+    {% for item in untracked %}
+      <a class="f-release" href="{{ item|media_url }}"><img loading="lazy" alt="" src="{{ item.image|default:IMG_NONE }}">{{ item.title }} →</a>
+    {% endfor %}
+  {% endif %}
+  {% include "app/folio/tools.html" %}
+  {% include "app/folio/dialogs.html" %}
+</div>

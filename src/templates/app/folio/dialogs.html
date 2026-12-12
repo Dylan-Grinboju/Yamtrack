@@ -1,0 +1,64 @@
+<dialog class="f-dialog" id="folio-rating">
+  <div class="f-between">
+    <div class="f-identity">
+      <img alt="" width="45" height="66">
+      <strong data-name></strong>
+    </div>
+    <button data-close aria-label="Close">{% include "app/icons/x.svg" %}</button>
+  </div>
+  <div class="f-between">
+    <h2>Your rating</h2>
+    <span><b data-preview></b> / 10</span>
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <div class="f-stars" role="group" aria-label="Choose one to ten stars">
+      {% for number in "1234567890" %}
+        <button type="button" data-star="{{ forloop.counter }}" aria-label="{{ forloop.counter }} out of 10">
+          {% include "app/icons/star.svg" %}{{ forloop.counter }}
+        </button>
+      {% endfor %}
+    </div>
+    <div class="f-between">
+      <button type="button" class="f-link" data-clear>Clear rating</button>
+      <button type="button" class="f-link" data-exact>Exact score ↓</button>
+    </div>
+    <div class="f-exact" hidden>
+      <input type="number" name="score" min="0" max="10" step="0.1" aria-label="Exact score" required>
+      <button class="f-btn f-primary">Save</button>
+    </div>
+    <p role="alert"></p>
+  </form>
+</dialog>
+<dialog class="f-dialog" id="folio-status">
+  <div class="f-between">
+    <h2 data-name></h2>
+    <button data-close aria-label="Close">{% include "app/icons/x.svg" %}</button>
+  </div>
+  <form method="post" {% if current_book %}data-current="{{ current_book.item.title }}"{% endif %}>
+    {% csrf_token %}
+    {% if current_book %}<input type="hidden" name="replace" value="{{ current_book.pk }}">{% endif %}
+    {% for value, label in choices.items %}
+      <button class="f-option" name="status" value="{{ value }}">
+        {{ label }}
+        {% if label == 'DNF' %}<small>Did not finish</small>{% endif %}
+        {% if label == 'Archived' %}<small>Set aside without beating it</small>{% endif %}
+        {% if label == 'Beaten' %}<small>Finished the main game</small>{% endif %}
+      </button>
+    {% endfor %}
+    {% if media_type == 'book' %}
+      <button class="f-option" name="status" value="Next to read" {% if not available %}disabled{% endif %}>Next to read
+        {% if not available %}<small>Shortlist full</small>{% endif %}</button>
+    {% endif %}
+  </form>
+  <button class="f-link" data-editor>Edit full entry →</button>
+</dialog>
+<dialog class="f-dialog" id="folio-lists">
+  <div id="folio-lists-body"></div>
+</dialog>
+<div x-data="{ trackOpen: false }" @folio-edit.window="trackOpen = true"
+     x-cloak x-show="trackOpen"
+     class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+  <div class="w-152 max-h-[90vh] px-4 md:px-0 relative z-60" @click.outside="trackOpen = false"
+       @keydown.escape.window="trackOpen = false" id="folio-editor"></div>
+</div>

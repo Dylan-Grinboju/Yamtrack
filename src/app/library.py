@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 from django.apps import apps
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.db.models.functions import Lower
 
 from app import metadata
@@ -38,6 +38,9 @@ class ListFilters:
     genre: str = ""
     year: str = ""
     unrated: bool = False
+    item_ids: QuerySet | None = None
+    only_entries: set | None = None
+    exclude_entries: set | None = None
 
     @classmethod
     def from_params(cls, params):
@@ -84,6 +87,12 @@ class ListFilters:
 
     def apply(self, queryset, user):
         """Filter the media queryset of a user."""
+        if self.item_ids is not None:
+            queryset = queryset.filter(item_id__in=self.item_ids)
+        if self.only_entries is not None:
+            queryset = queryset.filter(pk__in=self.only_entries)
+        if self.exclude_entries:
+            queryset = queryset.exclude(pk__in=self.exclude_entries)
         if self.genre:
             # genres is a JSON list of names: match the quoted name so that
             # "Adventure" does not also find "Action & Adventure". Databases

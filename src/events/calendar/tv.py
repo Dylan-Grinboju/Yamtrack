@@ -287,12 +287,18 @@ def process_season_episodes(item, metadata, events_bulk):
         timezone.now(),
     )
 
+    by_number = {ep["episode_number"]: ep for ep in metadata["episodes"]}
     for episode_number, episode_datetime in resolved_datetimes.items():
+        episode = by_number[episode_number]
+        still = episode.get("still_path")
         events_bulk.append(
             Event(
                 item=item,
                 content_number=episode_number,
                 datetime=episode_datetime,
+                episode_title=episode.get("name") or "",
+                episode_image=tmdb.get_image_url(still) if still else "",
+                episode_minutes=episode.get("runtime"),
             ),
         )
 

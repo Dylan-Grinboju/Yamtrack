@@ -1,0 +1,27 @@
+{% load app_tags %}
+<article class="f-entry">
+  {% if position %}<small class="f-number">{{ position }}</small>{% endif %}
+  <a class="f-cover" href="{{ entry.item|media_url }}" tabindex="-1" aria-hidden="true">
+    <img src="{{ entry.item.image|default:IMG_NONE }}" alt="" loading="lazy">
+  </a>
+  <div class="f-title">
+    <a href="{{ entry.item|media_url }}">{{ entry.item.title }}</a>
+    {% include "app/folio/subtitle.html" %}
+  </div>
+  {% include "app/folio/buttons.html" %}
+  {% if position %}
+    {% include "app/folio/action.html" with value=Status.IN_PROGRESS label="Start" %}
+    {% include "app/folio/status.html" with label="Next to read" %}
+  {% else %}
+    {% include "app/folio/status.html" %}
+    {% if entry.next_up and not entry.release %}
+      {% include "app/folio/check.html" with show=entry event=entry.next_up %}
+    {% elif not overview and media_type == 'book' and entry.label == 'Backlog' %}
+      {% include "app/folio/action.html" with value="Next to read" label="+ Next" %}
+    {% elif not overview and entry.label == 'Next to read' %}
+      {% include "app/folio/action.html" with value=Status.IN_PROGRESS label="Start" %}
+    {% elif not grid and not overview and entry.status == Status.IN_PROGRESS and media_type != "tv" %}
+      {% include "app/folio/action.html" with value=Status.COMPLETED label=finish_label %}
+    {% endif %}
+  {% endif %}
+</article>

@@ -34,6 +34,10 @@
             href="{% static 'css/themes.css' %}{% get_static_file_mtime 'css/themes.css' %}">
     {% endif %}
 
+    {% if home_layout == "folio" %}
+      <link rel="stylesheet" href="{% static 'css/folio.css' %}{% get_static_file_mtime 'css/folio.css' %}">
+      <script defer src="{% static 'js/folio.js' %}{% get_static_file_mtime 'js/folio.js' %}"></script>
+    {% endif %}
     <script src="{% static 'js/libraries/htmx-2.0.4.min.js' %}"></script>
     <script defer src="{% static 'js/libraries/alpinejs-3.14.9.min.js' %}"></script>
     <script src="{% static 'js/libraries/lazysizes-5.3.2.min.js' %}" async></script>
@@ -56,7 +60,7 @@
     <meta name="msapplication-TileColor" content="#181a1b">
     <meta name="msapplication-config"
           content="{% static "favicon/browserconfig.xml" %}">
-    <meta name="theme-color" content="#181a1b">
+    <meta name="theme-color" content="{% if home_layout == 'folio' %}#562331{% else %}#181a1b{% endif %}">
 
   </head>
 
@@ -64,10 +68,15 @@
     {% block body %}
       {# Main container for the layout #}
       <div class="flex min-h-screen bg-[#212529] text-gray-100"
-           x-data="{ isMobileMenuOpen: false }">
+           x-data="{ isMobileMenuOpen: false }"
+           @keydown.escape.window="isMobileMenuOpen = false"
+           :class="{ 'drawer-open': isMobileMenuOpen }">
+        {% if home_layout == "folio" %}
+          {% include "app/folio/nav.html" %}
+        {% endif %}
 
         {# Mobile menu overlay #}
-        <div x-show="isMobileMenuOpen"
+        <div x-show="isMobileMenuOpen" x-cloak
              class="fixed inset-0 bg-black/50 z-30 lg:hidden"
              @click="isMobileMenuOpen = false"></div>
 
@@ -78,6 +87,19 @@
             <h1 class="text-2xl font-semibold text-gray-100">Yamtrack</h1>
           </div>
           <nav class="p-4 flex-1 overflow-y-auto">
+            {% if home_layout == "folio" %}
+              <div class="f-utilities">
+                <button type="button" @click="isMobileMenuOpen=false">Close menu {% include "app/icons/x.svg" %}</button>
+                <a href="{% url 'preferences' %}">Preferences</a>
+                <a href="{% url 'wrapup' %}">Wrap-up</a>
+                <a href="{% url 'rate_queue' %}">Rate finished titles</a>
+                <a href="{% url 'home' %}?shelf=in-progress">All shelves</a>
+              </div>
+            {% endif %}
+            {% if home_layout == "folio" %}
+              <details class="f-all-libraries">
+                <summary>All libraries</summary>
+            {% endif %}
             {% block sidebar_own_media %}
               <ul class="space-y-1 mb-6">
                 <li>
@@ -114,6 +136,7 @@
                 {% endfor %}
               </ul>
             {% endblock sidebar_own_media %}
+            {% if home_layout == "folio" %}</details>{% endif %}
 
             {% block sidebar_external_media_view %}
             {% endblock sidebar_external_media_view %}
@@ -256,7 +279,7 @@
         {# Main content #}
         <div class="flex-1 min-w-0 flex flex-col min-h-screen">
           {# Top bar #}
-          <div class="sticky top-0 z-10 bg-[#1a1d20] border-b border-[#2c3136] shadow-md">
+          <div id="site-search" class="sticky top-0 z-10 bg-[#1a1d20] border-b border-[#2c3136] shadow-md">
             <div class="container mx-auto px-4">
               <div class="flex items-center justify-between lg:justify-center h-16">
                 {# Mobile: sidebar toggle button #}

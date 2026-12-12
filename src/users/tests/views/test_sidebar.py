@@ -63,7 +63,7 @@ class SidebarViewTests(TestCase):
     def test_theme_preference(self):
         """A saved theme is used on the next request and survives stale submissions."""
         url = reverse("preferences")
-        self.assertEqual(self.user.theme, "matte-black")
+        self.assertEqual(self.user.theme, "folio")
         response = self.client.post(url, {"theme": "contact-sheet"}, follow=True)
         self.assertContains(response, 'data-theme="contact-sheet"')
         self.assertContains(

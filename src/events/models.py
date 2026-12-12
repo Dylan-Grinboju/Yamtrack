@@ -223,6 +223,10 @@ class Event(models.Model):
     content_number = models.IntegerField(null=True)
     datetime = models.DateTimeField()
     notification_sent = models.BooleanField(default=False)
+    # Store the episode details already returned by calendar sync for Up next.
+    episode_title = models.TextField(blank=True)
+    episode_image = models.URLField(blank=True)
+    episode_minutes = models.PositiveIntegerField(null=True)
     objects = EventManager()
 
     class Meta:

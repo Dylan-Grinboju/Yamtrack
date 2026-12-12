@@ -2,6 +2,7 @@ import logging
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,6 +16,7 @@ from lists.models import CustomList, CustomListItem
 from users.models import ListDetailSortChoices, ListSortChoices, MediaStatusChoices
 
 logger = logging.getLogger(__name__)
+MAX_ID_DIGITS = 18
 
 
 @require_GET
@@ -430,12 +432,45 @@ def lists_modal(
     )
 
     custom_lists = CustomList.objects.get_user_lists_with_item(request.user, item)
+    if request.GET.get("folio"):
+        return render(
+            request,
+            "app/folio/membership.html",
+            {"item": item, "custom_lists": custom_lists},
+        )
 
     return render(
         request,
         "lists/components/fill_lists.html",
         {"item": item, "custom_lists": custom_lists},
     )
+
+
+@require_POST
+@transaction.atomic
+def memberships(request, item_id):
+    """Apply only changed memberships in lists this user can still edit."""
+    item = get_object_or_404(Item, pk=item_id)
+    initial = set(request.POST.getlist("initial"))
+    selected = set(request.POST.getlist("selected"))
+    changes = initial ^ selected
+    editable = CustomList.objects.filter(
+        Q(owner=request.user) | Q(collaborators=request.user),
+        pk__in=[
+            int(pk) for pk in changes if pk.isdecimal() and len(pk) <= MAX_ID_DIGITS
+        ],
+    ).distinct()
+    for group in editable:
+        if str(group.pk) in selected:
+            group.items.add(item)
+        else:
+            group.items.remove(item)
+    name = request.POST.get("new_list", "").strip()
+    if name:
+        new = CustomList.objects.create(owner=request.user, name=name[:255])
+        new.items.add(item)
+    messages.success(request, f"Updated lists for {item.title}.")
+    return helpers.redirect_back(request)
 
 
 @require_POST

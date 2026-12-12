@@ -5,6 +5,7 @@ from app import (
     views,
     views_discovery,
     views_episodes,
+    views_folio,
     views_insights,
     views_library,
 )
@@ -15,6 +16,17 @@ register_converter(converters.SourceChecker, "source")
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("folio/enable", views_folio.enable, name="folio_enable"),
+    path(
+        "folio/status/<media_type:media_type>/<int:instance_id>",
+        views_folio.change,
+        name="folio_status",
+    ),
+    path(
+        "folio/watched/<int:show_id>/<int:event_id>",
+        views_folio.watched,
+        name="folio_watched",
+    ),
     path("<str:username>/<media_type:media_type>", views.media_list, name="medialist"),
     path("search", views.media_search, name="search"),
     path(

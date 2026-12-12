@@ -11,6 +11,7 @@ class Theme(NamedTuple):
 
 
 THEMES = {
+    "folio": Theme(_("Folio"), "folio"),
     "matte-black": Theme(_("Matte Black"), "spotlight"),
     "contact-sheet": Theme(_("Contact Sheet"), "gallery"),
     "classic": Theme(_("Classic"), "classic"),

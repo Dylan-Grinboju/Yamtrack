@@ -7,6 +7,14 @@
 {% endblock title %}
 
 {% block content %}
+  {% if home_layout != "folio" %}
+    <form method="post" action="{% url 'folio_enable' %}" class="mb-4 text-right">
+      {% csrf_token %}
+      <button class="text-sm text-indigo-300 hover:underline cursor-pointer">Switch to Folio</button>
+    </form>
+  {% else %}
+    <a href="{% url 'home' %}" class="f-link">← Home</a>
+  {% endif %}
   {% if home_layout == "classic" %}
     <script src="{% static 'js/homeRows.js' %}{% get_static_file_mtime 'js/homeRows.js' %}"></script>
   {% endif %}

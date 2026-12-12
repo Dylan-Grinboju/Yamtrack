@@ -19,6 +19,7 @@ from app import (
     config,
     discovery,
     episodes,
+    folio,
     helpers,
     history_processor,
     insights,
@@ -58,6 +59,10 @@ logger = logging.getLogger(__name__)
 @require_GET
 def home(request):
     """Home page with media items in progress and planning."""
+    if get_theme(request.user).layout == "folio" and not (
+        request.GET.get("shelf") or request.GET.get("load_media_type")
+    ):
+        return render(request, "app/folio/home.html", folio.home(request.user))
     sort_by = request.user.update_preference("home_sort", request.GET.get("sort"))
     media_type_to_load = request.GET.get("load_media_type")
     section_to_load = request.GET.get("load_status", Status.IN_PROGRESS.value)
@@ -252,6 +257,12 @@ def media_list(request, username, media_type):
     if not status_filter:
         status_filter = MediaStatusChoices.ALL
 
+    folio_context = {}
+    if folio.use_library(request, target_user, media_type):
+        folio_context = folio.scope(request, media_type, filters, status_filter)
+        if filters.only_entries is not None:
+            status_filter = MediaStatusChoices.ALL
+
     # Get one page of the media list with filters applied
     media_page = library.get_media_page(
         target_user,
@@ -265,6 +276,7 @@ def media_list(request, username, media_type):
 
     context = {
         **library.get_list_tools(request.user, target_user, media_type, filters),
+        **folio_context,
         "media_type": media_type,
         "media_type_plural": app_tags.media_type_readable_plural(media_type).lower(),
         "media_list": media_page,
@@ -276,6 +288,19 @@ def media_list(request, username, media_type):
         "status_choices": MediaStatusChoices.choices,
         "target_user": target_user,
     }
+
+    if folio_context:
+        folio.decorate(request, context)
+    return _media_list_response(request, context)
+
+
+def _media_list_response(request, context):
+    """Share list rendering between full navigations and incremental updates."""
+    target_user = context["target_user"]
+    media_type = context["media_type"]
+    layout = context["current_layout"]
+    filters = context["filters"]
+    media_page = context["media_list"]
 
     # Handle HTMX requests for partial updates. Soft-navigation requests (e.g.
     # after saving from an edit modal) need the full page for the body swap.
@@ -501,7 +526,10 @@ def update_media_score(request, media_type, instance_id):
     media = helpers.get_owned_media_or_404(request, media_type, instance_id)
 
     raw_score = request.POST.get("score", "")
-    score = float(raw_score) if raw_score.strip() else None
+    try:
+        score = library.parse_bulk_value("score", {"score_value": raw_score})
+    except ValueError:
+        return HttpResponseBadRequest("Invalid rating")
     media.score = score
     media.save()
     logger.info(
