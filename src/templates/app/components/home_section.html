@@ -67,7 +67,7 @@
                 <span class="text-sm text-gray-400">{{ media_list.total }}</span>
                 <span class="swipe-hint text-xs text-gray-500">swipe →</span>
               </button>
-              <div class="row-arrows items-center gap-1" x-show="overflowing">
+              <div class="row-arrows items-center gap-1" x-cloak x-show="overflowing">
                 <button type="button"
                         @click="slide(-1)"
                         :disabled="atStart"

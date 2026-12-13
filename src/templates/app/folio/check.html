@@ -1,4 +1,4 @@
-<form method="post" action="{% url 'folio_watched' show.pk event.pk %}?next={{ request.get_full_path|urlencode }}"
+<form method="post" action="{% url 'folio_watched' show.pk event.pk %}?next={{ request.get_full_path|urlencode }}&amp;keep_page=1"
       hx-boost="true" hx-disabled-elt="find button" data-show="{{ show.pk }}" data-episode="{{ event.pk }}">
   {% csrf_token %}
   <button class="f-check" title="Mark {{ show.item.title }} {{ event.code }} watched" aria-label="Mark {{ show.item.title }} {{ event.code }} watched">

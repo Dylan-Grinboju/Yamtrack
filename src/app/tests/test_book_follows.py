@@ -181,7 +181,20 @@ class BookFollowTests(TestCase):
             )
             self.assertContains(page, "The Broken Eye", count=1)
             self.assertContains(page, "Following")
+        filtered = self.client.get(
+            self.library, {"view": "Coming soon", "search": "Missing"}
+        )
+        self.assertEqual(filtered.context["states"][-1][-1], 0)
         self.assertNotContains(self.client.get(self.library), "The Broken Eye")
+        pick = self.client.get(
+            reverse("random_pick", args=["book"]), {"view": "Coming soon"}
+        )
+        self.assertIn("/hardcover/book/12127/", pick.url)
+        self.assertFalse(Book.objects.exists())
+        # Consume the random pick confirmation before switching readers.
+        self.assertContains(
+            self.client.get(self.library), "Random pick: The Broken Eye"
+        )
         self.client.force_login(self.other)
         self.assertNotContains(self.client.get("/"), "The Broken Eye")
         self.client.post(self.author + "/follow", {"action": "unfollow"})

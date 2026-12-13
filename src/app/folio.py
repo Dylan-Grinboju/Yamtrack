@@ -1,7 +1,7 @@
 """Folio's projections of the existing tracker, calendar and custom lists."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from django.apps import apps
@@ -117,10 +117,21 @@ def upcoming_episodes(user, shows):
             item__season_number__lte=OuterRef("item__season_number"),
         )
     )
+    # A partial import may start mid-series. Keep gaps in tracked seasons, but
+    # don't offer an entirely untracked earlier season as the next premiere.
+    tracked = Season.objects.filter(user=user, item_id=OuterRef("item_id"))
+    later_watch = Episode.objects.filter(
+        related_season__user=user,
+        item__source=OuterRef("item__source"),
+        item__media_id=OuterRef("item__media_id"),
+        item__season_number__gt=OuterRef("item__season_number"),
+        skipped=False,
+    )
     unseen = (
         Event.objects.filter(
             ~Exists(watched),
             ~Exists(blocked),
+            Exists(tracked) | ~Exists(later_watch),
             item__media_type=MediaTypes.SEASON,
             item__season_number__gt=0,
             item__media_id__in=[key[1] for key in keys],
@@ -163,7 +174,17 @@ def shows_for(user):
     shows = list(
         TV.objects.filter(user=user, status__in=ACTIVE)
         .select_related("item")
-        .annotate(last_play=Max("seasons__episodes__created_at"))
+        .annotate(
+            last_play=Max(
+                "seasons__episodes__end_date",
+                filter=Q(seasons__episodes__skipped=False),
+            ),
+            has_watches=Exists(
+                Episode.objects.filter(
+                    related_season__related_tv=OuterRef("pk"), skipped=False
+                )
+            ),
+        )
         .order_by("-created_at")
     )
     for show in shows:
@@ -171,9 +192,7 @@ def shows_for(user):
     upcoming_episodes(user, shows)
     for show in shows:
         show.caught_up = (
-            show.status == Status.IN_PROGRESS
-            and not show.next_up
-            and bool(show.last_play)
+            show.status == Status.IN_PROGRESS and not show.next_up and show.has_watches
         )
     return sorted(shows, key=lambda s: s.last_play or s.created_at, reverse=True)
 
@@ -358,7 +377,38 @@ def _release_state(request, ctx, kind, filters, rows):
         upcoming = [
             r for r in upcoming if isinstance(r.item, Item) and r.item.pk in members
         ]
-    ctx["states"].append(("Coming soon", "Coming soon", len(upcoming)))
+    search = request.GET.get("search", "")
+    if include_follows:
+        # Catalog announcements have no database row to filter. Scope them
+        # once for the tab count, random picker and paginated results.
+        years = filters.year_range()
+        upcoming = [
+            r
+            for r in upcoming
+            if isinstance(r.item, Item)
+            or (
+                search.casefold() in r.item["title"].casefold()
+                and (not years or years[0] <= r.date.year <= years[1])
+                and (not filters.genre or filters.genre in r.item["genres"])
+            )
+        ]
+    dates = {r.item.pk: r for r in upcoming if isinstance(r.item, Item)}
+    entries = set(
+        rows.filter(status__in=ACTIVE, item_id__in=dates).values_list("pk", flat=True)
+    )
+    # Count the rows the tab lists: tracked titles through the same latest-entry
+    # query as the results, plus announcements that are not in the library.
+    tracked = library.get_filtered_queryset(
+        request.user,
+        kind,
+        "All",
+        search,
+        replace(filters, only_entries=entries, exclude_entries=None),
+    )
+    announced = (
+        sum(not isinstance(r.item, Item) for r in upcoming) if include_follows else 0
+    )
+    ctx["states"].append(("Coming soon", "Coming soon", tracked.count() + announced))
     if not selected:
         return
     ctx["active"] = "Coming soon"
@@ -369,12 +419,8 @@ def _release_state(request, ctx, kind, filters, rows):
             .defer("upcoming")
             .order_by("name")
         )
-    ctx["dates"] = {r.item.pk: r for r in upcoming if isinstance(r.item, Item)}
-    filters.only_entries = set(
-        rows.filter(status__in=ACTIVE, item_id__in=ctx["dates"]).values_list(
-            "pk", flat=True
-        )
-    )
+    ctx["dates"] = dates
+    filters.only_entries = entries
     filters.exclude_entries = None
 
 
@@ -436,16 +482,11 @@ def book_release_page(user, upcoming, filters, search, page):
     entries = library.get_filtered_queryset(user, "book", "All", search, filters)
     tracked = {entry.item_id: entry for entry in entries}
     matches = []
-    years = filters.year_range()
     for release in upcoming:
         if isinstance(release.item, Item):
             if release.item.pk in tracked:
                 matches.append(tracked[release.item.pk])
-        elif (
-            search.casefold() in release.item["title"].casefold()
-            and (not years or years[0] <= release.date.year <= years[1])
-            and (not filters.genre or filters.genre in release.item["genres"])
-        ):
+        else:
             matches.append(release)
     return Paginator(matches, library.ITEMS_PER_PAGE).get_page(page)
 

@@ -108,7 +108,7 @@
 
           <form class="flex items-center"
                 method="post"
-                x-show="traktImportMethod === 'private'"
+                x-cloak x-show="traktImportMethod === 'private'"
                 action="{% url 'trakt_oauth' %}">
             {% csrf_token %}
             <input type="hidden" name="frequency" x-model="importFrequency">
@@ -123,7 +123,7 @@
 
           <form class="flex items-center"
                 method="post"
-                x-show="traktImportMethod === 'export'"
+                x-cloak x-show="traktImportMethod === 'export'"
                 action="{% url 'import_trakt_export' %}"
                 enctype="multipart/form-data">
             {% csrf_token %}
@@ -223,7 +223,7 @@
 
           <form class="flex items-center"
                 method="post"
-                x-show="usePrivateImport"
+                x-cloak x-show="usePrivateImport"
                 action="{% url 'import_anilist_oauth' %}">
             {% csrf_token %}
             <input type="hidden" name="frequency" x-model="importFrequency">
@@ -255,7 +255,7 @@
                      type="text">
               <div class="group absolute right-2 top-1/2 -translate-y-1/2">
                 {% include "app/icons/info.svg" with classes="w-4 h-4 text-gray-400" %}
-                <div class="absolute bottom-full mb-2 w-60 p-2 bg-[#2a2f35] rounded-md text-xs text-gray-300 shadow-lg border border-gray-600  invisible group-hover:visible">
+                <div class="absolute right-0 bottom-full mb-2 w-60 p-2 bg-[#2a2f35] rounded-md text-xs text-gray-300 shadow-lg border border-gray-600  invisible group-hover:visible">
                   Find it on your Kitsu profile URL:
                   <br>
                   kitsu.app/users/<span class="text-indigo-400">1234567</span>
@@ -347,7 +347,7 @@
                      type="text">
               <div class="group absolute right-2 top-1/2 -translate-y-1/2">
                 {% include "app/icons/info.svg" with classes="w-4 h-4 text-gray-400" %}
-                <div class="absolute bottom-full mb-2 w-60 p-2 bg-[#2a2f35] rounded-md text-xs text-gray-300 shadow-lg border border-gray-600  invisible group-hover:visible">
+                <div class="absolute right-0 bottom-full mb-2 w-60 p-2 bg-[#2a2f35] rounded-md text-xs text-gray-300 shadow-lg border border-gray-600  invisible group-hover:visible">
                   Find it on your Steam account details page under your username.
                   <br>
                   <br>
@@ -515,7 +515,7 @@
                   {% endif %}
 
                   <div class="mt-2 space-y-1 text-sm bg-[#2a2f35] p-3 rounded overflow-x-auto wrap-break-word"
-                       x-show="showDetails">
+                       x-cloak x-show="showDetails">
                     <div class="text-xs space-y-1 text-red-400">
                       {% for error in result.errors.splitlines %}<div>{{ error }}</div>{% endfor %}
                     </div>

@@ -132,7 +132,7 @@
         </div>
 
         <!-- Parent TV Show field (Season) -->
-        <div x-show="showField('parentShow')">
+        <div x-cloak x-show="showField('parentShow')">
           <label class="block text-sm font-medium mb-2 text-gray-300">Parent TV Show</label>
           <div class="relative">
             <div class="relative">
@@ -154,7 +154,7 @@
         </div>
 
         <!-- Season Number field (Season) -->
-        <div x-show="showField('seasonNumber')">
+        <div x-cloak x-show="showField('seasonNumber')">
           <label class="block text-sm font-medium mb-2 text-gray-300">Season Number</label>
           <div class="relative">
             <input min="1"
@@ -179,7 +179,7 @@
         </div>
 
         <!-- Parent Season field (Episode) -->
-        <div x-show="showField('parentSeason')">
+        <div x-cloak x-show="showField('parentSeason')">
           <label class="block text-sm font-medium mb-2 text-gray-300">Parent Season</label>
           <div class="relative">
             <div class="relative">
@@ -201,7 +201,7 @@
         </div>
 
         <!-- Episode Number field (Episode) -->
-        <div x-show="showField('episodeNumber')">
+        <div x-cloak x-show="showField('episodeNumber')">
           <label class="block text-sm font-medium mb-2 text-gray-300">Episode Number</label>
           <div class="relative">
             <input min="1"
@@ -272,7 +272,7 @@
         </div>
 
         <!-- Progress field (Movie, Anime, Manga, Game, Book) -->
-        <div x-show="showField('progress')">
+        <div x-cloak x-show="showField('progress')">
           <label class="block text-sm font-medium mb-2 text-gray-300"
                  x-text="getProgressLabel()">Progress</label>
 
@@ -317,7 +317,7 @@
         </div>
 
         <!-- Start Date field (Movie, Anime, Manga, Game, Book) -->
-        <div x-show="showField('startDate')">
+        <div x-cloak x-show="showField('startDate')">
           <label class="block text-sm font-medium mb-2 text-gray-300">Start Date</label>
           <input class="w-full p-2 bg-[#39404b] rounded-md text-white border border-gray-600 focus:outline-none focus:ring-2 focus:ring-[#4a9eff] appearance-none"
                  name="start_date"
@@ -326,7 +326,7 @@
         </div>
 
         <!-- End Date field (Episode, Movie, Anime, Manga, Game, Book) -->
-        <div x-show="showField('endDate')">
+        <div x-cloak x-show="showField('endDate')">
           <label class="block text-sm font-medium mb-2 text-gray-300">End Date</label>
           <input class="w-full p-2 bg-[#39404b] rounded-md text-white border border-gray-600 focus:outline-none focus:ring-2 focus:ring-[#4a9eff] appearance-none"
                  name="end_date"

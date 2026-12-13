@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from app.models import (
     Item,
@@ -40,7 +41,8 @@ class HistoryModalViewTests(TestCase):
         self.movie.save()
 
     def test_history_modal_view(self):
-        """Test the history modal view."""
+        """The history modal keeps both changes when their timestamps match."""
+        self.movie.history.all().update(history_date=timezone.now())
         response = self.client.get(
             reverse(
                 "history_modal",
@@ -57,7 +59,7 @@ class HistoryModalViewTests(TestCase):
         self.assertTemplateUsed(response, "app/components/fill_history.html")
 
         self.assertIn("timeline", response.context)
-        self.assertGreater(len(response.context["timeline"]), 0)
+        self.assertEqual(len(response.context["timeline"]), 2)
 
         first_entry = response.context["timeline"][0]
         self.assertIn("changes", first_entry)

@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -65,17 +66,13 @@ def slug(arg1):
 
 
 @register.filter
-def date_format(datetime, user):
-    """Format a datetime using user's preferred date format (date only, no time).
-
-    Args:
-        datetime: The datetime object to format
-        user: User object to get preferred date format
-    """
-    if not datetime:
+def date_format(value, user):
+    """Format calendar dates and localized timestamps using the user's preference."""
+    if not value:
         return None
-    local_dt = timezone.localtime(datetime)
-    return formats.date_format(local_dt, user.date_format)
+    if isinstance(value, datetime):
+        value = timezone.localtime(value)
+    return formats.date_format(value, user.date_format)
 
 
 @register.filter

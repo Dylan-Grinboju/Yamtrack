@@ -9,8 +9,8 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET
 
-from app import discovery, helpers, library
-from app.models import MediaTypes, Sources
+from app import discovery, folio, helpers, library
+from app.models import Item, MediaTypes, Sources
 from app.providers import omdb
 from app.templatetags import app_tags
 from users.models import MediaStatusChoices
@@ -101,18 +101,9 @@ def external_ratings(request, imdb_id):
     )
 
 
-@require_GET
-def random_pick(request, media_type):
-    """Open a random entry of the user's list that matches the list filters.
-
-    With no status selected it picks from Planning, the usual "what next?" pool.
-    """
-    filters = library.ListFilters.from_request(request)
-    status = request.GET.get("status") or MediaStatusChoices.ALL
-    if status == MediaStatusChoices.ALL:
-        status = MediaStatusChoices.PLANNING
-
-    media_ids = list(
+def _pick_pool(request, media_type, status, filters):
+    """Return the entry IDs a random pick draws from."""
+    return list(
         library.get_filtered_queryset(
             request.user,
             media_type,
@@ -121,15 +112,64 @@ def random_pick(request, media_type):
             filters,
         ).values_list("id", flat=True),
     )
-    if not media_ids:
+
+
+@require_GET
+def random_pick(request, media_type):
+    """Open a random entry of the user's list that matches the list filters.
+
+    With no status selected it picks from Planning, the usual "what next?" pool.
+    A Folio custom list or view (Next to read, Coming soon, Caught up) limits
+    the pool to the titles that page shows. A custom list with nothing
+    planned falls back to any of its titles, including untracked ones.
+    """
+    filters = library.ListFilters.from_request(request)
+    status = request.GET.get("status") or MediaStatusChoices.ALL
+    collection = None
+    untracked = []
+    if media_type in folio.TABS and (
+        request.GET.get("collection") or request.GET.get("view")
+    ):
+        scoped = folio.scope(request, media_type, filters, status)
+        collection = scoped["collection"]
+        untracked = list(scoped.get("untracked", []))
+        if filters.only_entries is not None:
+            # The view defines the pool, as it does for the page itself.
+            status = MediaStatusChoices.ALL
+            untracked = [
+                release.item
+                for release in scoped.get("book_releases", ())
+                if isinstance(release.item, dict)
+            ]
+
+    choices = []
+    if status == MediaStatusChoices.ALL and filters.only_entries is None:
+        choices = _pick_pool(request, media_type, MediaStatusChoices.PLANNING, filters)
+        if not choices and collection is not None:
+            choices = _pick_pool(request, media_type, status, filters) + untracked
+        elif not choices:
+            status = MediaStatusChoices.PLANNING
+    else:
+        choices = _pick_pool(request, media_type, status, filters) + untracked
+
+    if not choices:
         label = app_tags.media_type_readable_plural(media_type).lower()
+        where = f" in {collection.name}" if collection is not None else ""
         messages.info(
             request,
-            f"No {label} with status {MediaStatusChoices(status).label} "
+            f"No {label}{where} with status {MediaStatusChoices(status).label} "
             "match these filters.",
         )
         return helpers.redirect_back(request)
 
-    media = library.get_media(media_type, secrets.choice(media_ids))
-    messages.success(request, f"Random pick: {media.item}")
-    return redirect(app_tags.media_url(media.item))
+    choice = secrets.choice(choices)
+    if isinstance(choice, dict):
+        messages.success(request, f"Random pick: {choice['title']}")
+        return redirect(app_tags.media_url(choice))
+    item = (
+        choice
+        if isinstance(choice, Item)
+        else library.get_media(media_type, choice).item
+    )
+    messages.success(request, f"Random pick: {item}")
+    return redirect(app_tags.media_url(item))

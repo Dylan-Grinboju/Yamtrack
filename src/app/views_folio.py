@@ -159,17 +159,13 @@ def change(request, media_type, instance_id):
     if media_type == "book":
         User.objects.select_for_update().get(pk=request.user.pk)
     entry = helpers.get_owned_media_or_404(request, media_type, instance_id)
+    if value != folio.NEXT:
+        # A finished book read again is changed through its open reread, if any.
+        entry = entry.status_target(value) or entry
     if isinstance(entry, Book) and not _book_change(request, entry, value):
         return helpers.redirect_back(request)
     if value != entry.status:
-        if media_type != "tv":
-            now = timezone.now().replace(second=0, microsecond=0)
-            if value == Status.IN_PROGRESS and entry.start_date is None:
-                entry.start_date = now
-            if value == Status.COMPLETED and entry.end_date is None:
-                entry.end_date = now
-        entry.status = value
-        entry.save()
+        entry = entry.change_status(value)
         if isinstance(entry, Book) and value == Status.COMPLETED:
             # Offer the first handpicked book without starting it on the user's behalf.
             user = request.user

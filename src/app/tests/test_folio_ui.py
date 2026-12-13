@@ -333,6 +333,78 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         expect(link).to_have_css("color", "rgb(86, 35, 49)")
         self.assertEqual(self.errors, [])
 
+    def test_mobile_list_controls(self):
+        """Keep the mobile bar tappable and each menu inside the viewport."""
+        self.collection.items.add(self.book.item)
+        self.book.start_date = timezone.now()
+        self.book.save()
+        page = self.open_page()
+        page.goto(
+            self.live_server_url + reverse("list_detail", args=[self.collection.pk])
+        )
+        expect(page.locator('main [class~="bg-gray-900/90"] span').first).to_have_css(
+            "color", "rgb(255, 255, 255)"
+        )
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            games = page.locator(".f-mast nav").get_by_role("link", name="Games")
+            games.click(trial=True)
+            for control in page.locator(".list-filters > div").all():
+                button = control.locator("button").first
+                button.click()
+                expect(control.locator(".absolute")).to_be_in_viewport(ratio=1)
+                button.click()
+            self.assertLessEqual(
+                page.evaluate("document.documentElement.scrollWidth"), width
+            )
+        self.assertEqual(self.errors, [])
+
+    @patch("users.views.tmdb.watch_provider_regions")
+    def test_shared_controls(self, regions):
+        """Check custom-theme surfaces, interactive states and responsive controls."""
+        regions.return_value = [
+            ("GB", "United Kingdom of Great Britain and Northern Ireland")
+        ]
+        page = self.open_page()
+        page.goto(self.live_server_url + "/settings/preferences")
+        account = page.locator("main nav").get_by_role("link", name="Account")
+        account.hover()
+        expect(account).to_have_css("color", "rgb(86, 35, 49)")
+        region = page.locator("select[name=watch_provider_region]")
+        for width in (320, 390, 820):
+            page.set_viewport_size({"width": width, "height": 844})
+            region.scroll_into_view_if_needed()
+            expect(region).to_be_in_viewport(ratio=1)
+        page.goto(self.live_server_url + "/calendar")
+        expect(
+            page.locator("main").get_by_role("link", name="", exact=True)
+        ).to_have_count(0)
+        expect(page.locator(".calendar-grid .bg-indigo-500")).to_have_css(
+            "color", "rgb(255, 255, 255)"
+        )
+        for width in (320, 390, 640, 900):
+            page.set_viewport_size({"width": width, "height": 844})
+            self.assertTrue(
+                page.locator(".calendar-toolbar").evaluate("""toolbar => {
+                const bounds = toolbar.getBoundingClientRect();
+                return [...toolbar.querySelectorAll('button, a')].every(el => {
+                    const r = el.getBoundingClientRect();
+                    return r.left >= bounds.left && r.right <= bounds.right;
+                });
+            }""")
+            )
+        page.goto(self.live_server_url + "/journal")
+        legend = page.get_by_text("Less", exact=True).locator("..").locator("div")
+        colors = legend.evaluate_all(
+            "els => els.map(e => getComputedStyle(e).backgroundColor)"
+        )
+        self.assertEqual(len(set(colors)), 5)
+        page.goto(self.live_server_url + "/statistics")
+        expect(page.get_by_role("link", name="wrap-up").first).to_have_css(
+            "color", "rgb(255, 255, 255)"
+        )
+        self.assertEqual(self.errors, [])
+
     def test_drag_premieres(self):
         """Dragging scrolls the row without opening a show or marking it watched."""
         fakes.patch_metadata(self)

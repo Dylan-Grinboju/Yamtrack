@@ -64,7 +64,7 @@
         <div class="f-between">
           <a class="f-link" href="{% url 'book_catalog' follow.kind follow.catalog_id %}">{{ follow.name }}</a>
           <small>{{ follow.get_kind_display }}</small>
-          <form method="post" action="{% url 'book_follow' follow.kind follow.catalog_id %}?next={{ request.get_full_path|urlencode }}">
+          <form method="post" action="{% url 'book_follow' follow.kind follow.catalog_id %}?next={{ request.get_full_path|urlencode }}&amp;keep_page=1">
             {% csrf_token %}
             <button class="f-btn" name="action" value="unfollow" aria-label="Unfollow {{ follow.name }}">Unfollow</button>
           </form>

@@ -1,4 +1,4 @@
-<form method="post" action="{% url 'folio_status' entry.item.media_type entry.pk %}?next={{ request.get_full_path|urlencode }}"
+<form method="post" action="{% url 'folio_status' entry.item.media_type entry.pk %}?next={{ request.get_full_path|urlencode }}&amp;keep_page=1"
       {% if entry.item.media_type == 'book' and value == Status.IN_PROGRESS and current_book and current_book.pk != entry.pk %}
         data-confirm="Start {{ entry.item.title }} and move {{ current_book.item.title }} to Paused?"
       {% endif %}>

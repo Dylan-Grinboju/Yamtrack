@@ -1,10 +1,10 @@
 {% load app_tags %}
 {% if entry.release %}
-  <small><b>{{ entry.release.date|date:"M j" }}</b> {{ entry.release.code }}</small>
+  <small><b>{{ entry.release.date|date_format:user }}</b> {{ entry.release.code }}</small>
 {% elif entry.next_up %}
   <small><b>{{ entry.next_up.code }}</b> {{ entry.next_up.episode_title }}</small>
 {% elif entry.upcoming %}
-  <small><b>{{ entry.upcoming.code }}</b> {{ entry.upcoming.datetime|date:"M j" }}</small>
+  <small><b>{{ entry.upcoming.code }}</b> {{ entry.upcoming.datetime|date_format:user }}</small>
 {% elif entry.item.people or entry.item.studios or entry.item.release_date or entry.time_left or entry.repeats > 1 %}
   <small>
     {% if entry.item.media_type == 'book' and entry.item.people %}
@@ -25,12 +25,8 @@
     <small class="f-dates">
       {% if entry.start_date and entry.end_date %}
         {% if entry.reading_duration %}<b>{{ entry.reading_duration }}</b>{% endif %}
-        {% if grid and entry.start_date|date:"Y" == entry.end_date|date:"Y" %}
-          {{ entry.start_date|date:"M j" }} – {{ entry.end_date|date:"M j, Y" }}
-        {% else %}
-          <time datetime="{{ entry.start_date|date:'Y-m-d' }}">{{ entry.start_date|date_format:user }}</time> –
-          <time datetime="{{ entry.end_date|date:'Y-m-d' }}">{{ entry.end_date|date_format:user }}</time>
-        {% endif %}
+        <time datetime="{{ entry.start_date|date:'Y-m-d' }}">{{ entry.start_date|date_format:user }}</time> –
+        <time datetime="{{ entry.end_date|date:'Y-m-d' }}">{{ entry.end_date|date_format:user }}</time>
       {% elif entry.start_date %}
         Started <time datetime="{{ entry.start_date|date:'Y-m-d' }}">{{ entry.start_date|date_format:user }}</time>
       {% else %}

@@ -36,7 +36,13 @@ def get_existing_media(user):
     for media_type in valid_types:
         media_model = apps.get_model(app_label="app", model_name=media_type)
 
-        for media in media_model.objects.filter(user=user).select_related("item"):
+        # setdefault retains the first entry. Bulk imports and rapid repeats can
+        # share a timestamp, so break ties in favor of the newest record.
+        for media in (
+            media_model.objects.filter(user=user)
+            .select_related("item")
+            .order_by("-created_at", "-pk")
+        ):
             existing[media_type][media.item.source].setdefault(
                 media.item.media_id,
                 media,
@@ -231,13 +237,9 @@ def create_import_schedule(
 ):
     """Create an import schedule."""
     try:
-        import_time = (
-            datetime.datetime.strptime(import_time, "%H:%M")
-            .astimezone(
-                timezone.get_default_timezone(),
-            )
-            .time()
-        )
+        # The crontab supplies the timezone. Converting a date-free clock time
+        # via 1900-01-01 can shift the hour and fails on Windows.
+        import_time = datetime.datetime.strptime(import_time, "%H:%M").time()  # noqa: DTZ007
     except ValueError:
         messages.error(request, "Invalid import time.")
         return

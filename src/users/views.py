@@ -1,6 +1,7 @@
 import logging
 
 import apprise
+import requests
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
@@ -13,7 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_celery_beat.models import PeriodicTask
 
 from app.models import Item, MediaTypes
-from app.providers import tmdb
+from app.providers import services, tmdb
 from users.forms import NotificationSettingsForm, PasswordChangeForm, UserUpdateForm
 from users.models import (
     WATCH_PROVIDER_REGION_UNSET,
@@ -216,14 +217,39 @@ def test_notification(request):
     return redirect("notifications")
 
 
+def _watch_provider_regions():
+    """Return TMDB watch provider regions, or None when TMDB is unavailable."""
+    try:
+        return tmdb.watch_provider_regions()
+    except (requests.exceptions.RequestException, services.ProviderAPIError):
+        logger.warning(
+            "Watch provider regions are unavailable; keeping the saved region",
+            exc_info=True,
+        )
+        return None
+
+
+def _fallback_watch_provider_choices(current_region):
+    """Offer only the disabled option and the saved region during an outage."""
+    choices = [("", "Disabled")]
+    if current_region and current_region != WATCH_PROVIDER_REGION_UNSET:
+        choices.append((current_region, current_region))
+    return choices
+
+
 @require_http_methods(["GET", "POST"])
 def preferences(request):
     """Render the preferences settings page."""
     media_types = MediaTypes.values
     media_types.remove(MediaTypes.EPISODE.value)
-    watch_provider_regions = tmdb.watch_provider_regions()
+    watch_provider_regions = _watch_provider_regions()
+    watch_provider_unavailable = watch_provider_regions is None
 
     if request.method == "GET":
+        if watch_provider_unavailable:
+            watch_provider_regions = _fallback_watch_provider_choices(
+                request.user.watch_provider_region,
+            )
         return render(
             request,
             "users/preferences.html",
@@ -235,6 +261,7 @@ def preferences(request):
                 "time_format_choices": TimeFormatChoices.choices,
                 "week_start_day_choices": WeekStartDayChoices.choices,
                 "watch_provider_choices": watch_provider_regions,
+                "watch_provider_unavailable": watch_provider_unavailable,
             },
         )
 
@@ -272,7 +299,12 @@ def preferences(request):
     media_types_checked = request.POST.getlist("media_types_checkboxes")
 
     provider_region = request.POST.get("watch_provider_region", "")
-    if provider_region in [region[0] for region in watch_provider_regions]:
+    if watch_provider_unavailable:
+        # The region list can't be checked, so only an explicit "Disabled"
+        # changes the saved region; anything else keeps it.
+        if request.POST.get("watch_provider_region") == "":
+            request.user.watch_provider_region = WATCH_PROVIDER_REGION_UNSET
+    elif provider_region in [region[0] for region in watch_provider_regions]:
         request.user.watch_provider_region = provider_region
     else:
         request.user.watch_provider_region = WATCH_PROVIDER_REGION_UNSET

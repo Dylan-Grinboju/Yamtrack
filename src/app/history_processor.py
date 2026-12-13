@@ -1,5 +1,6 @@
 from collections import defaultdict
 from datetime import timedelta
+from itertools import chain, pairwise
 
 from django.apps import apps
 from django.db.models import Q
@@ -239,9 +240,8 @@ def _resolve_display_items(records):
 def _fetch_prev_records(records):
     """Map each non-episode record to its predecessor, batched per media type.
 
-    Mirrors django-simple-history's ``prev_record`` (the newest row for the same
-    object with a strictly earlier ``history_date``) but fetches every involved
-    object's history in one query per media type instead of one query per row.
+    Match the journal's (history_date, history_id) ordering even when two
+    changes were recorded at the same time. Fetch one query per media type.
     Episodes are excluded because their journal entries never diff against a
     predecessor.
     """
@@ -253,22 +253,15 @@ def _fetch_prev_records(records):
     prev = {}
     for media_type, object_ids in ids_by_type.items():
         model = apps.get_model(app_label="app", model_name=f"historical{media_type}")
-        by_object = defaultdict(list)
+        latest = {}
         history = model.objects.filter(id__in=object_ids).order_by(
             "history_date",
             "history_id",
         )
         for row in history:
-            by_object[row.id].append(row)
-
-        for rows in by_object.values():
-            # rows ascend by (history_date, history_id); a row's predecessor is
-            # the newest earlier row whose history_date is strictly less.
-            for i, row in enumerate(rows):
-                for candidate in reversed(rows[:i]):
-                    if candidate.history_date < row.history_date:
-                        prev[(media_type, row.history_id)] = candidate
-                        break
+            if row.id in latest:
+                prev[(media_type, row.history_id)] = latest[row.id]
+            latest[row.id] = row
     return prev
 
 
@@ -291,14 +284,13 @@ def _episode_changes(record, info):
 def process_history_entries(history_records, media_type, media_entry_number, user):
     """Process all history records into timeline entries."""
     timeline_entries = []
-    last = history_records.first()
-
-    for _ in range(history_records.count()):
-        entry = process_history_entry((last, last.prev_record), media_type, user)
+    # The history manager already orders by descending date and history ID.
+    # Include the creation record, whose predecessor is None.
+    for records in pairwise(chain(history_records, [None])):
+        entry = process_history_entry(records, media_type, user)
         if entry["changes"]:
             entry["media_entry_number"] = media_entry_number
             timeline_entries.append(entry)
-        last = last.prev_record
 
     return timeline_entries
 

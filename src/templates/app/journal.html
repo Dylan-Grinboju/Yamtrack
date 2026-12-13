@@ -55,7 +55,7 @@
       </div>
 
       <!-- Custom Range Tab -->
-      <div x-show="activeTab === 'custom'" class="p-4">
+      <div x-cloak x-show="activeTab === 'custom'" class="p-4">
         <div class="space-y-4">
           <div class="grid grid-cols-2 gap-4">
             <div>
@@ -140,7 +140,7 @@
   </div>
 
   <!-- Activity History Section -->
-  <div class="bg-[#2a2f35] rounded-xl p-6 max-w-[calc(100svw-4rem)] mb-8 ring-1 ring-white/5">
+  <div class="journal-activity bg-[#2a2f35] rounded-xl p-6 max-w-[calc(100svw-4rem)] mb-8 ring-1 ring-white/5">
     <h2 class="text-xl font-semibold mb-4 text-center">Activity History</h2>
     <div class="overflow-x-auto flex flex-col justify-center"
          x-data="{ graphTooWide: false }"

@@ -45,7 +45,7 @@
                    :class="{ 'rotate-180': menuOpen }">{% include "app/icons/chevron-down.svg" %}</div>
             </button>
 
-            <div x-show="menuOpen"
+            <div x-cloak x-show="menuOpen"
                  x-transition:enter="transition ease-out duration-200"
                  x-transition:enter-start="opacity-0 transform scale-95"
                  x-transition:enter-end="opacity-100 transform scale-100"
@@ -65,7 +65,7 @@
             </div>
 
             {# Create Track Modal #}
-            <div x-show="createOpen"
+            <div x-cloak x-show="createOpen"
                  class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
               <div class="w-152 max-h-[90vh] px-4 md:px-0 relative z-60"
                    @click.outside="createOpen = false">
@@ -75,7 +75,7 @@
           {% endif %}
 
           {# Track Modal #}
-          <div x-show="trackOpen"
+          <div x-cloak x-show="trackOpen"
                class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
             <div class="w-152 max-h-[90vh] px-4 md:px-0 relative z-60"
                  @click.outside="trackOpen = false"
@@ -108,7 +108,7 @@
                 <span class="text-sm font-medium">{{ media.season_title }}</span>
                 <div class="w-4 h-4" :class="{ 'rotate-180': open }">{% include "app/icons/chevron-down.svg" %}</div>
               </button>
-              <div x-show="open"
+              <div x-cloak x-show="open"
                    x-transition:enter="transition ease-out duration-200"
                    x-transition:enter-start="opacity-0 transform scale-95"
                    x-transition:enter-end="opacity-100 transform scale-100"
@@ -157,7 +157,7 @@
             <p x-ref="synopsisText"
                :class="isExpanded ? '' : '{% if media.media_type == MediaTypes.SEASON.value %}line-clamp-4{% else %}line-clamp-5{% endif %}'"
                class="text-gray-300 text-pretty">{{ media.synopsis|linebreaksbr|safe }}</p>
-            <button x-show="isClamped"
+            <button x-cloak x-show="isClamped"
                     @click="isExpanded = !isExpanded"
                     class="text-indigo-400 hover:text-indigo-300 text-sm mt-2 focus:outline-none transition-colors cursor-pointer">
               <span x-text="isExpanded ? 'Show less' : 'Read more'"></span>
@@ -209,7 +209,7 @@
               </div>
 
               <!-- Rating popup -->
-              <div x-show="showRatingPopup"
+              <div x-cloak x-show="showRatingPopup"
                    @click.outside="showRatingPopup = false; isHovering = false"
                    class="absolute left-0 top-full mt-2 p-3 bg-[#2a2f35] rounded-lg shadow-lg z-10 w-62.5 border border-gray-700"
                    @mouseenter="isHovering = true"
@@ -341,7 +341,7 @@
                 <p x-ref="notesText"
                    :class="isExpanded ? '' : 'line-clamp-3'"
                    class="text-sm text-gray-300 italic">"{{ current_instance.notes|linebreaksbr }}"</p>
-                <button x-show="isClamped"
+                <button x-cloak x-show="isClamped"
                         @click="isExpanded = !isExpanded"
                         class="text-indigo-400 hover:text-indigo-300 text-xs mt-1 focus:outline-none transition-colors cursor-pointer">
                   <span x-text="isExpanded ? 'Show less' : 'Read more'"></span>
@@ -369,7 +369,7 @@
               <span class="font-medium">Add to lists</span>
             </button>
 
-            <div x-show="listsOpen"
+            <div x-cloak x-show="listsOpen"
                  @keydown.escape.window="listsOpen = false"
                  class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
               <div class="w-96 max-h-[90vh] px-4 md:px-0 relative z-60"
@@ -394,7 +394,7 @@
               <span class="font-medium">Activity history</span>
             </button>
 
-            <div x-show="historyOpen"
+            <div x-cloak x-show="historyOpen"
                  @keydown.escape.window="historyOpen = false"
                  class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
               <div class="w-96 max-h-[90vh] px-4 md:px-0 relative z-60"
@@ -633,7 +633,7 @@
                         {% include "app/icons/edit-flat.svg" with classes="w-4 h-4" %}
                       </button>
 
-                      <div x-show="trackOpen"
+                      <div x-cloak x-show="trackOpen"
                            @keydown.escape.window="trackOpen = false"
                            class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                         <div class="w-152 max-h-[90vh] px-4 md:px-0 relative z-60"
@@ -682,7 +682,7 @@
                         <p x-ref="notesText"
                            :class="isExpanded ? '' : 'line-clamp-2'"
                            class="text-xs text-gray-300 italic">"{{ user_media.notes|linebreaksbr }}"</p>
-                        <button x-show="isClamped"
+                        <button x-cloak x-show="isClamped"
                                 @click="isExpanded = !isExpanded"
                                 class="text-indigo-400 hover:text-indigo-300 text-xs mt-1 focus:outline-none transition-colors cursor-pointer">
                           <span x-text="isExpanded ? 'Show less' : 'Read more'"></span>
@@ -772,7 +772,7 @@
                 </label>
 
                 <label class="text-xs text-gray-400"
-                       x-show="action === 'watch' && dateMode === 'custom'">
+                       x-cloak x-show="action === 'watch' && dateMode === 'custom'">
                   Date
                   <input type="date"
                          name="date"
@@ -780,14 +780,14 @@
                 </label>
 
                 <label class="text-xs text-gray-400"
-                       x-show="action === 'watch' && dateMode === 'spread'">
+                       x-cloak x-show="action === 'watch' && dateMode === 'spread'">
                   From
                   <input type="date"
                          name="date_start"
                          class="block mt-1 py-1.5 px-3 bg-[#2a2f35] rounded-md text-sm text-white border border-gray-600 scheme-dark">
                 </label>
                 <label class="text-xs text-gray-400"
-                       x-show="action === 'watch' && dateMode === 'spread'">
+                       x-cloak x-show="action === 'watch' && dateMode === 'spread'">
                   To
                   <input type="date"
                          name="date_end"
@@ -878,7 +878,7 @@
                                 {% include "app/icons/list-add.svg" with classes="w-4 h-4" %}
                               </button>
 
-                              <div x-show="listsOpen"
+                              <div x-cloak x-show="listsOpen"
                                    @keydown.escape.window="listsOpen = false"
                                    class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                                 <div class="w-96 max-h-[90vh] px-4 md:px-0 relative z-60"
@@ -899,7 +899,7 @@
                                       @click="historyOpen = true">
                                 {% include "app/icons/history.svg" with classes="w-4 h-4" %}
                               </button>
-                              <div x-show="historyOpen"
+                              <div x-cloak x-show="historyOpen"
                                    @keydown.escape.window="historyOpen = false"
                                    class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                                 <div class="w-96 max-h-[90vh] px-4 md:px-0 relative z-60"

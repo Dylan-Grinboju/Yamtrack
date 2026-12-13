@@ -46,7 +46,7 @@
     {% for saved in saved_views %}<a href="{{ request.path }}?{{ saved.params|querystring }}">View · {{ saved.name }}</a>{% endfor %}
     <a href="{% querystring detailed='1' layout='table' collection=None page=None view=None %}">Detailed table, saved views &amp; bulk edit →</a>
     <a href="{% url 'rate_queue' %}?type={{ media_type }}">Rate finished titles →</a>
-    <a href="{% url 'random_pick' media_type %}?{{ request.GET.urlencode }}&amp;next={{ request.path|urlencode }}">Random pick →</a>
+    <a href="{% url 'random_pick' media_type %}?{{ request.GET.urlencode }}&amp;next={{ request.get_full_path|urlencode }}">Random pick →</a>
     <a href="{% url 'create_entry' %}">Create an entry →</a>
     {% if media_type == "tv" %}<a href="{% url 'medialist' user.username 'season' %}">All seasons →</a>{% endif %}
   </div>

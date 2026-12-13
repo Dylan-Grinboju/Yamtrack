@@ -74,6 +74,7 @@ MEDIA_TYPE_CONFIG = {
         "sources": [Sources.TMDB],
         "default_source": Sources.TMDB,
         "sample_query": "Breaking Bad",
+        "unit": ("E", "Episode"),
         "unicode_icon": "📺",
         "verb": ("watch", "watched"),
         "text_color": COLORS["emerald"]["text"],

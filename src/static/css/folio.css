@@ -14,7 +14,7 @@
   --navigation: #f9f3e8;
   --hover: #eee3d5;
   --ink: #312523;
-  --muted: #73645e;
+  --muted: #695954;
   --line: #dfd4c7;
   --accent: #91372e;
   --folio-font: Manrope, system-ui, sans-serif;
@@ -22,7 +22,7 @@
   --color-gray-200: #40312e;
   --color-gray-300: #5a4741;
   --color-gray-400: var(--muted);
-  --color-gray-500: #796863;
+  --color-gray-500: var(--muted);
   --color-gray-600: #c2b4a6;
   --color-gray-700: var(--line);
   --color-indigo-200: var(--wine);
@@ -39,6 +39,7 @@ body { color: var(--ink); }
 body > .flex.min-h-screen { display: block; }
 body > .flex > aside {
   position: fixed;
+  height: 100dvh;
   visibility: hidden;
   translate: -100% 0;
   background: var(--surface);
@@ -49,8 +50,58 @@ body > .fixed:has(#messages-list) { left: 0; }
 body > .flex > .flex-1 { min-height: calc(100svh - 72px); }
 main > .container:has(.f-page) { max-width: 1200px; padding: 0 clamp(18px, 3vw, 40px) 48px; }
 main > .container:not(:has(.f-page)) { padding-inline: clamp(16px, 4vw, 42px); }
-:where(main, aside, #site-search) .text-white { color: var(--ink); }
-aside :is(a, button):is(:hover, :focus-visible) { color: var(--wine); }
+/* Shared templates use white for the default foreground, even outside main. */
+.text-white { color: var(--ink); }
+input.scheme-dark { color-scheme: light; }
+aside :is(a, button):is(:hover, :focus-visible),
+.hover\:text-white:is(:hover, :focus-visible),
+.group:is(:hover, :focus-visible) .group-hover\:text-white { color: var(--wine); }
+.text-gray-600 { color: var(--muted); }
+:is(.text-green-400,.text-emerald-400,.text-lime-400) { color: #226040; }
+:is(.text-red-500,.text-red-400,.text-red-300) { color: #982d26; }
+:is(.hover\:text-red-400,.hover\:text-red-300):hover { color: #81241d; }
+:is(.text-yellow-400,.text-amber-300,.text-amber-400,.text-orange-400,.text-orange-500) { color: #814708; }
+:is(.text-sky-400,.text-blue-400,.text-cyan-400) { color: #175678; }
+:is(.text-purple-400,.text-fuchsia-400) { color: #76376f; }
+:is(.bg-red-900\/50, .bg-red-900\/60) { background-color: #ffe6e0; color: #852522; }
+.peer:not(:checked) + .bg-gray-600 { background-color: #877971; }
+.select2-container--tailwindcss-4.select2-container--open .select2-dropdown,
+.select2-container--tailwindcss-4 .select2-selection--multiple {
+  background-color: var(--control);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.select2-container--tailwindcss-4 .select2-results__option--highlighted,
+.select2-container--tailwindcss-4 .select2-selection--multiple .select2-selection__choice {
+  background-color: var(--surface);
+  color: var(--wine);
+}
+
+/* Keep foregrounds on solid buttons and badges independent of light panels. */
+.bg-emerald-600 { background-color: #196449; }
+.hover\:bg-emerald-500:hover, .hover\:bg-emerald-700:hover { background-color: #104c38; }
+.bg-amber-600 { background-color: #90500a; }
+.hover\:bg-amber-500:hover, .hover\:bg-amber-700:hover { background-color: #733d06; }
+.bg-red-600 { background-color: #ab3028; }
+.hover\:bg-red-500:hover { background-color: #922627; color: white; }
+.hover\:bg-indigo-600:hover { color: white; }
+.bg-sky-600 { background-color: #145b81; }
+.hover\:bg-gray-600:hover { color: var(--ink); }
+.bg-gray-500.hover\:bg-gray-600:hover { background-color: var(--ink); color: white; }
+.hover\:bg-gray-500:hover,
+:is(.bg-indigo-500,.bg-indigo-600,.bg-indigo-700,.bg-violet-600,.bg-red-600,.bg-red-700,
+    .bg-emerald-600,.bg-amber-600,.bg-sky-600,.bg-gray-500,.bg-gray-900\/90),
+:is(.bg-indigo-500,.bg-indigo-600,.bg-indigo-700,.bg-emerald-600,.bg-red-600,.bg-gray-900\/90) .text-white,
+:is(.bg-black\/80,.bg-black\/90) button.hover\:text-white,
+.list-artwork button, .journal-badge .text-white { color: white; }
+.bg-gray-900\/90 > :is(div, svg) { color: #fff2ce; }
+.bg-gray-900\/90 > .text-yellow-400 { color: #ffd675; }
+.journal-badge:is(.bg-emerald-500,.bg-orange-500,.bg-yellow-500,.bg-sky-500,.bg-red-500) .text-white { color: #211714; }
+.wrapup-metrics > div {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tw-gradient-from) 34%, var(--surface)), var(--surface));
+}
+#messages-list > .text-white, #messages-list .toast-info > svg { color: white; }
+#messages-list .toast-error > svg, #messages-list .toast-warning > svg { color: #ffe7cb; }
 .list-artwork .list-shade {
   background: linear-gradient(transparent, rgb(25 15 16 / 68%) 48%, rgb(25 15 16 / 94%));
 }
@@ -58,11 +109,7 @@ aside :is(a, button):is(:hover, :focus-visible) { color: var(--wine); }
 .list-caption :is(h3, p), .list-artwork button:hover, .list-avatar { color: white; }
 #messages-list .toast-success { color:var(--surface); background:var(--wine); border-color:var(--wine); }
 #messages-list .toast-success > svg { color:#ffc875; }
-:is([class*="bg-indigo-6"],[class*="bg-red-6"],[class*="bg-emerald-6"],[class*="bg-black/"],[class*="bg-blue-6"]):is(.text-white, .text-gray-200),
-:is(.bg-indigo-600, .bg-red-600, .bg-emerald-600, .bg-black\/70) .text-white { color: white; }
-:where(main, aside) :is(.text-green-400,.text-emerald-400,.text-green-300) { color: #266447; }
-:where(main, aside) :is(.text-red-400,.text-red-300) { color: #a23229; }
-:where(main, aside) :is(.text-yellow-400,.text-yellow-300) { color: #a76708; }
+.list-add-mobile { bottom: calc(64px + env(safe-area-inset-bottom) + 1rem); }
 :where(main, aside) h1 { font-family: var(--folio-font); letter-spacing: -.03em; }
 @media (min-width: 40rem) {
   :root[data-theme="folio"] { scrollbar-gutter: stable; }
@@ -368,7 +415,7 @@ html:has(.finder[open]) { overflow: hidden; }
   @keyframes folio-ink { from { transform:translateX(var(--from-x)) scaleX(var(--from-scale)); } }
   .f-dialog[open]::backdrop,.finder[open]::backdrop { animation:folio-dim 180ms ease-out; }
   @keyframes folio-dim { from { opacity:0; } }
-  .f-members input:checked { animation:folio-tick 235ms ease-out; }
+  .f-members input.f-ticked:checked { animation:folio-tick 235ms ease-out; }
   @keyframes folio-tick { 0% { transform:scale(.85); } 65% { transform:scale(1.15); } }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {

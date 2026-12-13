@@ -896,6 +896,72 @@ class Media(models.Model):
 
         super().save(*args, **kwargs)
 
+    # TV and seasons derive their dates from episodes. Everything else stores them.
+    tracks_own_dates = True
+    # Moving a finished entry to one of these states starts another repeat.
+    REPEAT_STATUSES = (Status.IN_PROGRESS.value, Status.PLANNING.value)
+    OPEN_STATUSES = (
+        Status.IN_PROGRESS.value,
+        Status.PLANNING.value,
+        Status.PAUSED.value,
+    )
+
+    def open_repeat(self):
+        """Return a newer unfinished entry of this item, if one already exists."""
+        return (
+            type(self)
+            .objects.filter(
+                Q(created_at__gt=self.created_at)
+                | Q(created_at=self.created_at, pk__gt=self.pk),
+                user_id=self.user_id,
+                item_id=self.item_id,
+                status__in=self.OPEN_STATUSES,
+            )
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+
+    def status_target(self, status):
+        """Return the entry an explicit status change applies to.
+
+        Restarting or re-planning a finished entry applies to its open repeat.
+        None means a new repeat will be created so the finished one keeps its
+        dates.
+        """
+        if (
+            not self.tracks_own_dates
+            or self.status != Status.COMPLETED.value
+            or status not in self.REPEAT_STATUSES
+        ):
+            return self
+        return self.open_repeat()
+
+    def change_status(self, status, *, now=None):
+        """Apply a user's explicit status change and return the changed entry.
+
+        Only missing dates are filled, so imported or edited dates survive a
+        change. Restarting a finished entry records a separate repeat instead of
+        reusing the finished one's dates.
+        """
+        if status == self.status:
+            return self
+        entry = self.status_target(status)
+        if entry is None:
+            entry = type(self)(user_id=self.user_id, item=self.item)
+            entry.status = status
+        elif entry.status == status:
+            return entry
+        else:
+            entry.status = status
+        if entry.tracks_own_dates:
+            now = now or timezone.now().replace(second=0, microsecond=0)
+            if status == Status.IN_PROGRESS.value and entry.start_date is None:
+                entry.start_date = now
+            if status == Status.COMPLETED.value and entry.end_date is None:
+                entry.end_date = now
+        entry.save()
+        return entry
+
     def create_user_message(self, message, level):
         """Create a persistent user notification."""
         message_context = str(self)
@@ -983,6 +1049,7 @@ class TV(Media):
     """Model for TV shows."""
 
     tracker = FieldTracker()
+    tracks_own_dates = False
 
     class Meta:
         """Meta options for the model."""
@@ -1359,6 +1426,7 @@ class Season(Media):
     )
 
     tracker = FieldTracker()
+    tracks_own_dates = False
 
     class Meta:
         """Limit the uniqueness of seasons.
@@ -1690,7 +1758,7 @@ class Season(Media):
 
             item, _ = Item.objects.get_or_create(
                 media_id=self.item.media_id,
-                source=Sources.TMDB.value,
+                source=self.item.source,
                 media_type=MediaTypes.TV.value,
                 defaults={
                     "title": tv_metadata["title"],

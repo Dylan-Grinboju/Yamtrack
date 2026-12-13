@@ -205,7 +205,7 @@
               Only unrated
             </label>
             <a href="{% url 'medialist' target_user.username media_type %}"
-               x-show="filterCount"
+               x-cloak x-show="filterCount"
                class="block text-xs text-indigo-300 hover:text-indigo-200">Clear filters</a>
           </div>
         </div>

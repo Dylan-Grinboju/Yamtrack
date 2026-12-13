@@ -365,6 +365,11 @@
     if (rows) rows.scrollTop = before.scroll || 0;
     if (still()) return;
     tick(one('#messages-list .toast-success > svg'));
+    const completed = one('#messages-list .f-finished');
+    if (completed) {
+      finished(completed);
+      return;
+    }
     const saved = one('#messages-list [data-saved-item]');
     if (saved) saveToList(saved, before);
     else if (one('#messages-list [data-undo]') || one('.f-home')) advance(before.shows);

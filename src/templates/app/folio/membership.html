@@ -6,7 +6,7 @@
   <button data-close aria-label="Close">{% include "app/icons/x.svg" %}</button>
 </div>
 <h2>Save to lists</h2>
-<form method="post" action="{% url 'memberships' item.pk %}?next={{ request.GET.return_url|urlencode }}"
+<form method="post" action="{% url 'memberships' item.pk %}?next={{ request.GET.return_url|urlencode }}&amp;keep_page=1"
       hx-boost="true" hx-disabled-elt="find button">
   {% csrf_token %}
   <input type="search" data-find-list placeholder="Find a list" aria-label="Find a list">

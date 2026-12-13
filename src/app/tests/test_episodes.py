@@ -13,6 +13,26 @@ from app.tests import fakes
 OTHER_CREDENTIALS = {"username": "other", "password": "12345"}
 
 
+class ManualSeasonTests(TestCase):
+    """Manual seasons and their parent show must share the original source."""
+
+    def test_manual_tracking(self):
+        """Exercise the real manual provider and the repeat lookup."""
+        user = get_user_model().objects.create_user("reader")
+        show = fakes.make_item("tv", "101", source=Sources.MANUAL)
+        item = fakes.make_item("season", "101", season_number=1, source=Sources.MANUAL)
+        episode = fakes.make_item(
+            "episode", "101", season_number=1, episode_number=1, source=Sources.MANUAL
+        )
+        season = episodes.get_or_create_season(user, "101", Sources.MANUAL, 1)
+        self.assertEqual(season.item, item)
+        self.assertEqual(season.related_tv.item, show)
+        self.assertEqual(season.watch(1, timezone.now()).item, episode)
+        self.assertEqual(
+            episodes.get_or_create_season(user, "101", Sources.MANUAL, 1), season
+        )
+
+
 class EpisodeDatesTests(TestCase):
     """Test working out the watch dates of a bulk edit."""
 

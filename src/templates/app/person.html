@@ -41,7 +41,7 @@
           <p x-ref="bio"
              :class="isExpanded ? '' : 'line-clamp-4'"
              class="text-gray-300 text-pretty">{{ person.biography|linebreaksbr }}</p>
-          <button x-show="isClamped"
+          <button x-cloak x-show="isClamped"
                   @click="isExpanded = !isExpanded"
                   class="text-indigo-400 hover:text-indigo-300 text-sm mt-2 cursor-pointer">
             <span x-text="isExpanded ? 'Show less' : 'Read more'"></span>

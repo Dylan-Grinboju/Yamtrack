@@ -265,8 +265,8 @@ def get_facets(user, media_type):
 def bulk_update(user, media_type, instance_ids, action, value=None):
     """Apply one change to several entries of a user. Return how many changed.
 
-    Every entry is saved on its own so status side effects (dates, history,
-    seasons following their show) behave exactly like a single edit.
+    Every entry is saved on its own so status side effects (dates, rereads,
+    history, seasons following their show) behave exactly like a single edit.
     """
     model = apps.get_model(app_label="app", model_name=media_type)
     medias = model.objects.filter(user=user, id__in=instance_ids).select_related(
@@ -278,10 +278,11 @@ def bulk_update(user, media_type, instance_ids, action, value=None):
         if action == "delete":
             media.delete()
         elif action == "status":
-            if media.status == value:
+            # Same dates and rereads as a single explicit change.
+            target = media.status_target(value)
+            if target is not None and target.status == value:
                 continue
-            media.status = value
-            media.save()
+            media.change_status(value)
         elif action == "score":
             media.score = value
             media.save()

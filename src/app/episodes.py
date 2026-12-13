@@ -6,7 +6,7 @@ from datetime import datetime, time
 from django.utils import timezone
 
 from app import helpers
-from app.models import Episode, Item, MediaTypes, Season, Sources, Status
+from app.models import Episode, Item, MediaTypes, Season, Status
 from app.providers import services
 
 logger = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ def get_or_create_season(user, media_id, source, season_number):
 
     item, _ = Item.objects.get_or_create(
         media_id=media_id,
-        source=Sources.TMDB.value,
+        source=source,
         media_type=MediaTypes.SEASON.value,
         season_number=season_number,
         defaults={

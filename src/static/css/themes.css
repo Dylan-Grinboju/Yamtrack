@@ -44,10 +44,52 @@
   background-color: var(--control);
 }
 .bg-\[\#454d5a\], .hover\:bg-\[\#454d5a\]:hover, .hover\:bg-\[\#313842\]:hover,
+.hover\:bg-\[\#39404b\]:hover, .hover\:bg-\[\#2a2f35\]:hover,
+.hover\:bg-\[\#30363d\]:hover, .hover\:bg-\[\#525b69\]:hover, .hover\:bg-\[\#454d59\]:hover,
 .hover\:bg-\[\#343a40\]:hover, .hover\:bg-\[\#23272b\]:hover, .hover\:bg-\[\#2a2e33\]:hover {
   background-color: var(--hover);
 }
 .border-\[\#2c3136\], .border-\[\#2a2f35\] { border-color: var(--line); }
+
+/* The graph and its legend need a progression independent of button colors. */
+.journal-activity .bg-\[\#3a414c\] { background-color: var(--control); }
+.journal-activity .bg-indigo-600 { background-color: color-mix(in srgb, var(--accent) 25%, var(--control)); }
+.journal-activity .bg-indigo-500 { background-color: color-mix(in srgb, var(--accent) 50%, var(--control)); }
+.journal-activity .bg-indigo-400 { background-color: color-mix(in srgb, var(--accent) 75%, var(--control)); }
+.journal-activity .bg-indigo-300 { background-color: var(--accent); }
+.journal-activity .hover\:ring-white:hover { --tw-ring-color: var(--ink); }
+
+.preferences-form { container-type: inline-size; }
+.preferences-form select { min-width: 0; max-width: 65%; }
+@container (max-width: 32rem) {
+  .preferences-form .flex:has(> select) { flex-direction: column; align-items: stretch; gap: .75rem; }
+  .preferences-form select { margin-left: 0; max-width: 100%; width: 100%; }
+}
+@media (max-width: 48rem) {
+  .calendar-toolbar { justify-content: center; }
+  .calendar-grid a > div { justify-content: center; padding-inline: 0; }
+  .calendar-grid a .truncate { display: none; }
+}
+@media (max-width: 30rem) {
+  .list-heading { gap: .5rem; }
+  .list-heading h1 { overflow-wrap: anywhere; }
+  .list-heading > div:nth-child(2) { flex-shrink: 0; }
+  .list-heading > div:nth-child(2) button { padding-inline: .6rem; }
+  .list-heading #list-items-count { white-space: nowrap; }
+  .calendar-month, .calendar-month > div { width: 100%; }
+  .calendar-month h2 { min-width: 0; padding-inline: .5rem; flex: 1; }
+  .calendar-actions { width: 100%; }
+  .calendar-actions form { order: 1; width: 100%; }
+  .calendar-actions button { width: 100%; justify-content: center; }
+  .calendar-grid > div { padding-inline: 0; }
+  .calendar-grid .rounded-full { margin: auto; }
+  .list-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .list-filters > div > button { width: 100%; padding-inline: .35rem; gap: .25rem; justify-content: center; }
+  .list-filters > div > button > svg:first-child { display: none; }
+  .list-filters > div > button > span { font-size: .8rem; line-height: 1.1; }
+  .list-filters > div:first-child .absolute { left: 0; right: auto; }
+  .list-filters > div:nth-child(2) .absolute { left: 50%; right: auto; translate: -50% 0; }
+}
 
 .home-toolbar {
   display: flex;

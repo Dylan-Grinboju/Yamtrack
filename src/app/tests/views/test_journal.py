@@ -109,7 +109,8 @@ class JournalViewTests(TestCase):
         )
 
     def test_journal_entry_accents(self):
-        """Entries carry a semantic accent used for icon/colour."""
+        """Changes keep their own accent even when their timestamps match."""
+        self.movie.history.all().update(history_date=timezone.now())
         response = self.client.get(reverse("journal"))
 
         accents = {

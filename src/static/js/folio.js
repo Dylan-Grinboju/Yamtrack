@@ -125,6 +125,7 @@
       try {
         const response = await fetch(state.rate, { method: 'POST', body });
         if (!response.ok || !(await response.json()).success) throw new Error();
+        forgetSnapshots();
         await wave;
         if (new URLSearchParams(location.search).get('unrated') ||
             one('[name="sort"][form="f-query"]')?.value === 'score') {
@@ -174,6 +175,9 @@
     const picked = state.label === 'Next to read';
     all('[name=status]', form).forEach(option => {
       option.hidden = option.value === 'Next to read' && (picked || state.state !== 'Planning');
+      if (state.kind === 'book' && option.value === 'In progress') {
+        option.textContent = state.state === 'Completed' ? 'Read again' : 'Reading';
+      }
       option.classList.toggle('chosen', option.value === state.state && !picked);
     });
     form.onsubmit = e => {
@@ -189,7 +193,7 @@
       editor.replaceChildren();
       htmx.ajax('GET', state.track, {
         target: editor, swap: 'innerHTML',
-        values: { instance_id: state.id, return_url: location.pathname + location.search }
+        values: { instance_id: state.id, keep_page: '1', return_url: encodeURIComponent(location.pathname + location.search) }
       }).then(() => window.dispatchEvent(new Event('folio-edit')));
     };
     openDialog(panel);
@@ -221,8 +225,106 @@
     const needle = e.target.value.trim().toLowerCase();
     all('.f-members label').forEach(row => { row.hidden = !row.textContent.toLowerCase().includes(needle); });
   });
+  // Confirm a list choice only when the reader changes it. Opening the dialog or
+  // filtering rows must not replay the checkmark on saved memberships.
+  document.addEventListener('change', e => {
+    const box = e.target;
+    if (!box.matches('.f-members input[type=checkbox]')) return;
+    box.classList.remove('f-ticked');
+    if (!box.checked) return;
+    void box.offsetWidth;
+    box.classList.add('f-ticked');
+  });
+  document.addEventListener('animationend', e => {
+    if (e.target.matches?.('.f-members .f-ticked')) e.target.classList.remove('f-ticked');
+  });
+
+  // Saves answer with HX-Location. htmx always pushes that path and first
+  // snapshots the page as it was before the save, so handle three cases here:
+  // skip the redirect once the reader has moved on, refresh in place when the
+  // save returns to the same page, and drop snapshots that predate the save.
+  const origins = new WeakMap();
+  let navigations = 0;
+  const forgetSnapshots = () => {
+    try { localStorage.removeItem('htmx-history-cache'); } catch { /* Storage is optional. */ }
+  };
+  const isWrite = detail => (detail.requestConfig?.verb || 'get') !== 'get';
+  const succeeded = xhr => xhr.status >= 200 && xhr.status < 400;
+  window.addEventListener('popstate', () => { navigations++; });
+  // A save can outlive its form: after navigating away, the form is detached and
+  // its events no longer reach the document, so listen on the form itself.
+  const listening = new WeakSet();
+  const follow = e => {
+    const { xhr } = e.detail;
+    const origin = origins.get(xhr);
+    if (!origin || origin.done || !succeeded(xhr)) return;
+    origin.done = true;
+    forgetSnapshots();
+    const header = xhr.getResponseHeader('HX-Location');
+    if (!header) return;
+    if (origin.navigations !== navigations || origin.href !== location.href) {
+      // The write already succeeded. Leave the reader where they are now.
+      e.preventDefault();
+      return;
+    }
+    let spec = { path: header };
+    if (header.startsWith('{')) {
+      try { spec = JSON.parse(header); } catch { return; }
+    }
+    const destination = new URL(spec.path, location.href);
+    if (destination.origin !== location.origin ||
+        destination.pathname + destination.search !== location.pathname + location.search) return;
+    // Same page: swap in the fresh copy without adding a history entry.
+    e.preventDefault();
+    htmx.ajax('GET', destination.pathname + destination.search, {
+      target: spec.target || 'body', swap: spec.swap, headers: spec.headers,
+      select: spec.select, values: spec.values
+    });
+  };
+  document.addEventListener('htmx:beforeRequest', e => {
+    const { xhr, requestConfig, boosted, target } = e.detail;
+    if (isWrite(e.detail)) {
+      origins.set(xhr, { href: location.href, navigations });
+      const { elt } = e.detail;
+      if (elt && !listening.has(elt)) {
+        listening.add(elt);
+        elt.addEventListener('htmx:beforeOnLoad', follow);
+      }
+    }
+    else if (boosted || target === document.body || requestConfig?.target === document.body) {
+      navigations++;
+      // The follow-up GET can also arrive after another navigation.
+      if (e.detail.elt === document.body) {
+        const started = navigations;
+        const ignoreLate = event => {
+          if (event.detail.xhr === xhr && started !== navigations) event.preventDefault();
+        };
+        document.body.addEventListener('htmx:beforeOnLoad', ignoreLate);
+        xhr.addEventListener('loadend', () => document.body.removeEventListener('htmx:beforeOnLoad', ignoreLate));
+      }
+    }
+  });
+  document.addEventListener('htmx:afterOnLoad', e => {
+    // htmx may have just saved a pre-save snapshot while following HX-Location.
+    if (origins.has(e.detail.xhr) && succeeded(e.detail.xhr)) forgetSnapshots();
+  });
+  // The status dialog sets its action when opened, after htmx has initialized.
+  // Submit the current action through the same in-place path as a watch or save.
   document.addEventListener('submit', e => {
-    if (e.target.dataset.confirm && !confirm(e.target.dataset.confirm)) e.preventDefault();
+    const form = e.target;
+    if (form.dataset.confirm && !confirm(form.dataset.confirm)) e.preventDefault();
+    if (e.defaultPrevented || form.method !== 'post' || form.closest('[hx-boost="true"]')) return;
+    // A button named "action" shadows the form.action property.
+    const action = new URL(form.getAttribute('action') || '', location.href);
+    if (action.origin !== location.origin || action.searchParams.get('keep_page') !== '1') return;
+    e.preventDefault();
+    if (form.hasAttribute('aria-busy')) return;
+    form.setAttribute('aria-busy', 'true');
+    const button = e.submitter;
+    htmx.ajax('POST', action.href, {
+      source: form, target: 'body', swap: 'none',
+      values: button?.name ? { [button.name]: button.value } : {}
+    }).finally(() => form.removeAttribute('aria-busy'));
   });
   const init = root => {
     all('.f-states', root).forEach(initRail);

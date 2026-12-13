@@ -9,7 +9,7 @@ from django.utils import timezone
 from requests import Timeout
 
 from app import folio
-from app.models import TV, Book, Episode, Game, Item, ReadingPick, Status
+from app.models import TV, Book, Episode, Game, Item, ReadingPick, Season, Status
 from app.tests import fakes
 from events.calendar.main import save_events
 from events.calendar.tv import process_season_episodes
@@ -318,6 +318,92 @@ class FolioTests(TestCase):
         self.assertEqual(list(shared.items.all()), [other_item])
         book.refresh_from_db()
         self.assertEqual(book.status, Status.PLANNING)
+
+    def test_resume_partial_tv_import(self):
+        """Ignore untracked older seasons, never fill in their history."""
+        tv = TV(
+            user=self.user, item=fakes.make_item("tv", "100"), status=Status.IN_PROGRESS
+        )
+        tv.save_base()
+        first = fakes.make_item("season", "100", season_number=1)
+        second = fakes.make_item("season", "100", season_number=2)
+        later = Season.objects.create(
+            user=self.user, item=second, related_tv=tv, status=Status.IN_PROGRESS
+        )
+        for item in (first, second):
+            for number in (1, 2):
+                Event.objects.create(
+                    item=item, content_number=number, datetime=self.past
+                )
+        Episode.objects.bulk_create(
+            [
+                Episode(
+                    related_season=later,
+                    item=later.get_episode_item(1),
+                    end_date=self.past,
+                )
+            ]
+        )
+        self.assertEqual(folio.shows_for(self.user)[0].next_up.code, "S02 E02")
+        self.assertEqual(Episode.objects.count(), 1)
+        # Starting the earlier season explicitly makes its gaps relevant again.
+        earlier = Season.objects.create(
+            user=self.user, item=first, related_tv=tv, status=Status.IN_PROGRESS
+        )
+        earlier.watch(2, self.now)
+        self.assertEqual(folio.shows_for(self.user)[0].next_up.code, "S01 E01")
+
+    def test_last_play_ignores_skips_and_import_order(self):
+        """Undated watches count as activity, whereas skips don't."""
+        recent = fakes.make_season(self.user)
+        older = fakes.make_season(self.user, "101")
+        recent.watch(1, self.now)
+        older.watch(1, self.past)
+        older.skip(2)
+        self.assertEqual(
+            [show.last_play for show in folio.shows_for(self.user)],
+            [self.now, self.past],
+        )
+        skipped = fakes.make_season(self.user, "102")
+        skipped.skip(1)
+
+        def caught_up():
+            return {show.pk for show in folio.shows_for(self.user) if show.caught_up}
+
+        self.assertNotIn(skipped.related_tv_id, caught_up())
+        skipped.watch(2, None)
+        self.assertIn(skipped.related_tv_id, caught_up())
+
+    def test_tv_details_without_runtime(self):
+        """A show with an episode count but no runtime still has a unit."""
+        fakes.make_season(self.user)
+        metadata = fakes.patch_metadata(self)
+        show = metadata("tv", "100", "tmdb")
+        show["related"] = {}
+        metadata.side_effect = None
+        metadata.return_value = show
+        page = self.client.get("/details/tmdb/tv/100/test-show")
+        self.assertContains(page, "episodes")
+
+    def test_release_year_and_grid_dates(self):
+        """Calendar dates and timestamp ranges use the same preferred format."""
+        book = self.book(1)
+        future = self.now + timedelta(days=370)
+        Event.objects.create(item=book.item, datetime=future)
+        filtered = self.library("book", view="Coming soon", search="Missing")
+        self.assertEqual(filtered.context["states"][-1][-1], 0)
+        for response in (
+            self.client.get("/"),
+            self.library("book", view="Coming soon"),
+        ):
+            self.assertContains(response, timezone.localdate(future).isoformat())
+        book.start_date = self.past
+        book.end_date = self.now
+        book.status = Status.COMPLETED
+        book.save()
+        page = self.library("book", status="All", layout="grid")
+        for day in (self.past, self.now):
+            self.assertContains(page, f">{timezone.localdate(day).isoformat()}</time>")
 
     def test_premiere_and_stale_click(self):
         """A planned show can start at episode one without a tracked season."""

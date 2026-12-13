@@ -85,6 +85,10 @@ def redirect_back(request):
     the target page in place via an AJAX body swap instead of doing a full
     browser reload. The ``X-Soft-Navigation`` marker tells partial-returning
     views (e.g. the media list) to serve the full page for these navigations.
+
+    Folio actions add ``keep_page=1`` because their libraries use numbered
+    pages rather than infinite scroll. The paginator clamps a page that has
+    become empty to the last page.
     """
     if url_has_allowed_host_and_scheme(request.GET.get("next"), None):
         next_url = request.GET["next"]
@@ -94,7 +98,8 @@ def redirect_back(request):
 
         # Get the query parameters and remove params we don't want
         query_params = dict(parse_qsl(parsed_url.query, keep_blank_values=True))
-        query_params.pop("page", None)
+        if request.GET.get("keep_page") != "1":
+            query_params.pop("page", None)
         query_params.pop("load_media_type", None)
 
         # Reconstruct the URL without the removed params

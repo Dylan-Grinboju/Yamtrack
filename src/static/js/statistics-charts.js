@@ -5,6 +5,9 @@ const statisticsItemsUrl = document.currentScript
 
 document.addEventListener("DOMContentLoaded", function () {
   Chart.register(ChartDataLabels);
+  const theme = getComputedStyle(document.documentElement);
+  const chartInk = theme.getPropertyValue("--muted").trim() || "#D1D5DB";
+  const chartGrid = theme.getPropertyValue("--line").trim() || "rgba(255, 255, 255, 0.1)";
 
   // Open the titles behind a chart segment, keeping the selected date range
   function drillDown(params) {
@@ -213,7 +216,7 @@ document.addEventListener("DOMContentLoaded", function () {
     maintainAspectRatio: false,
     plugins: {
       datalabels: {
-        color: "#D1D5DB",
+        color: "#fff",
         font: { size: 12 },
         formatter: (value, ctx) => {
           const total = ctx.dataset.data.reduce((acc, data) => acc + data, 0);
@@ -231,7 +234,7 @@ document.addEventListener("DOMContentLoaded", function () {
       legend: {
         position: "bottom",
         labels: {
-          color: "#D1D5DB",
+          color: chartInk,
           padding: 20,
           usePointStyle: true,
           pointStyle: "rectRounded",
@@ -269,21 +272,21 @@ document.addEventListener("DOMContentLoaded", function () {
     scales: {
       x: {
         stacked: true,
-        grid: { color: "rgba(255, 255, 255, 0.1)" },
-        ticks: { color: "#D1D5DB" },
+        grid: { color: chartGrid },
+        ticks: { color: chartInk },
       },
       y: {
         stacked: true,
         beginAtZero: true,
-        grid: { color: "rgba(255, 255, 255, 0.1)" },
-        ticks: { color: "#D1D5DB", precision: 0 },
+        grid: { color: chartGrid },
+        ticks: { color: chartInk, precision: 0 },
       },
     },
     plugins: {
       legend: {
         position: "bottom",
         labels: {
-          color: "#D1D5DB",
+          color: chartInk,
           padding: 20,
           boxWidth: 12,
           boxHeight: 12,
@@ -403,14 +406,14 @@ document.addEventListener("DOMContentLoaded", function () {
     scoreChartOptions.scales.x.title = {
       display: true,
       text: "Score",
-      color: "#D1D5DB",
+      color: chartInk,
       padding: { top: 10, bottom: 0 },
     };
 
     scoreChartOptions.scales.y.title = {
       display: true,
       text: "Number of Items",
-      color: "#D1D5DB",
+      color: chartInk,
       padding: { top: 0, left: 10 },
     };
 
@@ -419,7 +422,7 @@ document.addEventListener("DOMContentLoaded", function () {
       text: `Average Score: ${scoreData.average_score} (${
         scoreData.total_scored
       } ${scoreData.total_scored === 1 ? "item" : "items"})`,
-      color: "#D1D5DB",
+      color: chartInk,
       padding: { bottom: 10 },
       font: { size: 14 },
     };

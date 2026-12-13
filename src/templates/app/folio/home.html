@@ -78,7 +78,7 @@
             <a href="{{ release.item|media_url }}" class="f-release">
               <img src="{{ release.item.image|default:IMG_NONE }}" alt="" loading="lazy">
               <div class="f-title"><strong>{{ release.item.title }}</strong>
-                <small>{{ release.date|date:"M j" }}{% if release.code %} · {{ release.code }}{% endif %}</small>
+                <small>{{ release.date|date_format:user }}{% if release.code %} · {{ release.code }}{% endif %}</small>
               </div>
             </a>
           {% empty %}

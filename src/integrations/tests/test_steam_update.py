@@ -123,6 +123,7 @@ class ImportSteamUpdate(TestCase):
         self._setup_mocks(mock_get_metadata, mock_external_game, mock_api_request)
         older_game = self._create_game(progress=100)
         newer_game = self._create_game(progress=200)
+        Game.objects.filter(pk=older_game.pk).update(created_at=newer_game.created_at)
 
         imported_counts, _ = steam.importer(
             "76561198000000000",
