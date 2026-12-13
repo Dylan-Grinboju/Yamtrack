@@ -32,6 +32,12 @@
   }
 
   function home() {
+    // The intro belongs to the first Home visit in this tab, even across reloads.
+    try {
+      if (sessionStorage.getItem('folio:intro')) return;
+      sessionStorage.setItem('folio:intro', '1');
+    } catch { return; }
+    if (still()) return;
     const heading = one('.f-cascade-title span');
     if (heading) {
       const words = heading.textContent.split(' ');
@@ -44,8 +50,8 @@
         rise(part, i * 70, 590, 30);
       });
       play(one('.f-cascade-title path'), [
-        { strokeDashoffset: 1 }, { strokeDashoffset: 0, offset: .55 },
-        { strokeDashoffset: 0, offset: .76 }, { strokeDashoffset: -1 }
+        { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, offset: .55 },
+        { strokeDashoffset: 0, opacity: 1, offset: .76 }, { strokeDashoffset: -1, opacity: 0 }
       ], 1040, 290, 'ease-in-out');
     }
     const rows = all('.f-episode').slice(0, 4);
@@ -60,11 +66,7 @@
     });
     posters.forEach((poster, i) => {
       const delay = 310 + i * 135;
-      const cover = one('.f-print', poster);
-      reveal(cover, delay, 700);
-      cover.style.setProperty('--glint-delay', delay + 220 + 'ms');
-      cover.classList.add('f-gleam');
-      cover.addEventListener('animationend', () => cover.classList.remove('f-gleam'), { once: true });
+      reveal(one('.f-print', poster), delay, 700);
       rise(one('strong', poster), delay + 150, 440);
       rise(one('.f-between', poster), delay + 210);
     });
@@ -160,12 +162,12 @@
   }
 
   // Match source and destination rectangles without scaling any surrounding UI.
-  function move(img, from, to, ms) {
+  function move(element, from, to, ms) {
     if (!from || !visible(to)) return;
     const transform = 'translate(' + (from.left - to.left) + 'px,' +
       (from.top - to.top) + 'px) scale(' + from.width / to.width + ',' +
       from.height / to.height + ')';
-    play(img, [
+    play(element, [
       { transformOrigin: 'top left', transform },
       { transformOrigin: 'top left', transform: 'none' }
     ], ms, 0, glide);
@@ -208,17 +210,19 @@
   function shelf(before) {
     const entries = all('.f-entry[data-item], .f-current[data-item]');
     const cards = entries.map(el => {
-      const img = one('img', el);
-      return { el, img, rect: bounds(img) };
+      // Move and clip the bookmark with its cover in grid view.
+      const art = one('.f-art, img', el);
+      return { el, art, rect: bounds(art) };
     }).filter(card => visible(card.rect));
-    cards.forEach(({ el, img, rect }, i) => {
-      const previous = before?.covers.get(el.dataset.item);
-      if (previous) move(img, previous, rect, 430);
-      else {
-        const delay = Math.min(i, 5) * 46;
-        reveal(img, delay, before ? 375 : 540);
-        play(img, [{ transform: 'scale(1.09)' }, { transform: 'none' }], before ? 435 : 675, delay);
+    cards.forEach(({ el, art, rect }, i) => {
+      const previous = before.covers.get(el.dataset.item);
+      if (previous) {
+        move(art, previous, rect, 430);
+        return;
       }
+      const delay = Math.min(i, 5) * 46;
+      reveal(art, delay, 375);
+      play(art, [{ transform: 'scale(1.09)' }, { transform: 'none' }], 435, delay);
       rise(one('.f-title', el), Math.min(i, 5) * 30 + 65, 280, 7);
     });
   }
@@ -330,6 +334,8 @@
   document.addEventListener('htmx:beforeSwap', e => {
     const { target, xhr, shouldSwap } = e.detail;
     if (target !== document.body || !shouldSwap || !one('.f-page')) return;
+    // Only animate changes within a shelf. Page navigation replaces it outright.
+    if (e.detail.requestConfig.elt.closest('.f-mast, .f-pages')) return;
     const image = one('#folio-lists[open] .f-identity img');
     const covers = new Map();
     if (!still()) {
@@ -347,6 +353,7 @@
   });
 
   document.addEventListener('htmx:afterSwap', e => {
+    if (e.detail.target === document.body && one('.f-home')) home();
     const before = outgoing.get(e.detail.xhr);
     if (!before || e.detail.target !== document.body || !one('.f-page')) return;
     outgoing.delete(e.detail.xhr);
@@ -375,13 +382,12 @@
   });
 
   window.folioMotion = { dialog, matches, preview, stars };
-  if (still()) return;
   const completion = one('#messages-list .f-finished');
+  if (!completion && one('.f-home')) home();
+  if (still()) return;
   if (completion) {
     tick(one('#messages-list .toast-success > svg'));
     finished(completion);
   }
-  else if (one('.f-home')) home();
-  else if (one('.f-states')) shelf();
   else detail();
 })();

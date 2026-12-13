@@ -1,5 +1,6 @@
 """Mobile and desktop regression coverage for the default library interface."""
 
+from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -189,6 +190,64 @@ class FolioBrowserTests(StaticLiveServerTestCase):
             }""")
             self.assertGreaterEqual(ratio, 4.5, f"Caption contrast at {width}px")
 
+    def test_home_and_library_navigation(self):
+        """Keep the document, play Home once, and move grid actions with the art."""
+        page = self.open_page()
+        page.goto(self.live_server_url)
+        path = page.locator(".f-cascade-title path")
+        self.assertTrue(path.evaluate("el => motion.some(m => m.target === el)"))
+        path.evaluate("el => el.getAnimations().forEach(a => a.finish())")
+        expect(path).to_have_css("opacity", "0")
+        page.evaluate("window.motion = []; window.firstDocument = true")
+        nav = page.locator(".f-mast nav")
+        nav.get_by_text("Books").click()
+        expect(page.locator(".f-books")).to_be_visible()
+        self.assertTrue(page.evaluate("window.firstDocument"))
+        self.assertEqual(page.evaluate("motion.length"), 0)
+        page.get_by_label("List view").click()
+        expect(page.locator(".f-rows .f-bits .f-save")).to_be_visible()
+        page.get_by_label("Grid view").click()
+        art = page.locator(".f-grid .f-art")
+        expect(art.locator(".f-save")).to_be_visible()
+        self.assertTrue(art.evaluate("el => motion.some(m => m.target === el)"))
+        art.locator(".f-save").click()
+        expect(page.locator("#folio-lists")).to_be_visible()
+        page.keyboard.press("Escape")
+        page.evaluate("window.motion = []")
+        nav.get_by_text("Home").click()
+        expect(page.locator(".f-home")).to_be_visible()
+        self.assertTrue(page.evaluate("window.firstDocument"))
+        self.assertEqual(page.evaluate("motion.length"), 0)
+        page.go_back()
+        expect(art).to_be_visible()
+        page.go_forward()
+        expect(page.locator(".f-home")).to_be_visible()
+        page.reload()
+        self.assertEqual(page.evaluate("motion.length"), 0)
+        expect(path).to_have_css("opacity", "0")
+        self.assertEqual(self.errors, [])
+
+    def test_list_and_drawer_colors(self):
+        """Keep captions light over shaded artwork and menu links dark on hover."""
+        self.collection.description = "Reading together"
+        self.collection.save()
+        page = self.open_page()
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.goto(self.live_server_url + reverse("lists"))
+        for selector in (".list-caption h3", ".list-caption p", ".list-avatar"):
+            expect(page.locator(selector)).to_have_css("color", "rgb(255, 255, 255)")
+        self.assertIn(
+            "linear-gradient",
+            page.locator(".list-shade").evaluate(
+                "el => getComputedStyle(el).backgroundImage"
+            ),
+        )
+        page.locator(".f-avatar").click()
+        link = page.locator("aside").get_by_text("Create Custom")
+        link.hover()
+        expect(link).to_have_css("color", "rgb(86, 35, 49)")
+        self.assertEqual(self.errors, [])
+
     def test_drag_premieres(self):
         """Dragging scrolls the row without opening a show or marking it watched."""
         fakes.patch_metadata(self)
@@ -203,6 +262,13 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         row = page.locator(".f-posters")
         posters = row.locator("img")
         expect(posters).to_have_count(6)
+        posters.first.hover()
+        self.assertEqual(
+            row.locator(".f-print").first.evaluate(
+                "el => getComputedStyle(el, '::after').content"
+            ),
+            "none",
+        )
         expect(posters.first).to_have_css("cursor", "grab")
         # Observe actual clicks without contacting a metadata provider.
         row.evaluate("""el => {
@@ -296,6 +362,7 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         """Celebrate completion and offer the first pick without starting it."""
         fakes.patch_metadata(self)
         self.book.status = Status.IN_PROGRESS
+        self.book.start_date = timezone.now() - timedelta(days=8)
         self.book.save()
         following = Book.objects.create(
             user=self.book.user,
@@ -308,6 +375,7 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         page.get_by_role("button", name="Mark finished").click()
         toast = page.locator("#messages-list .f-finished")
         expect(toast).to_contain_text("Finished Dune")
+        expect(toast).to_contain_text("8 days")
         expect(page.locator(".f-reading")).to_contain_text("Choose a book")
         self.assertTrue(page.evaluate("motion.some(m => m.target.matches('.f-fleck'))"))
         toast.get_by_role("link", name="Next to read Piranesi").click()

@@ -107,7 +107,8 @@
     </div>
   {% endif %}
   {% if media_list.has_other_pages %}
-    <div class="f-between f-pages">
+    <div class="f-between f-pages" hx-boost="true" hx-headers='{"X-Soft-Navigation":"true"}'
+         hx-sync="closest .f-page:replace" hx-swap="innerHTML show:window:top">
       {% if media_list.has_previous %}<a class="f-link" href="{% querystring page=media_list.previous_page_number %}">← Previous</a>{% endif %}
       <small>Page {{ media_list.number }} of {{ media_list.paginator.num_pages }}</small>
       {% if media_list.has_next %}<a class="f-link" href="{% querystring page=media_list.next_page_number %}">Next →</a>{% endif %}

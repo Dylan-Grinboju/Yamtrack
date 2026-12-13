@@ -225,6 +225,7 @@ def home(user):
             rows = tv_releases(shows) if kind == "tv" else releases(user, kind)
             groups[kind] = {"label": label, "items": rows[:4]}
     return {
+        "folio_home": True,
         "continuing": [s for s in ready if s.next_up.content_number != 1],
         "premieres": [s for s in ready if s.next_up.content_number == 1],
         "current_book": current_book(user) if "book" in enabled else None,

@@ -1,5 +1,6 @@
 <div class="f-finished">
   <strong>Finished {{ book.item.title }}</strong>
+  {% if book.reading_duration %}<div>{{ book.reading_duration }}</div>{% endif %}
   {% if following %}
     <a href="{% url 'medialist' user.username 'book' %}?view=Next+to+read&amp;status=All">
       <img src="{{ following.item.image|default:IMG_NONE }}" alt="" width="34" height="50">

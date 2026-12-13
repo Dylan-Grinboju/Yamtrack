@@ -18,3 +18,22 @@
     {% if entry.repeats > 1 %} · {{ entry.repeats }} entries{% endif %}
   </small>
 {% endif %}
+{% if entry.item.media_type == 'book' %}
+  {% if entry.start_date or entry.end_date %}
+    <small class="f-dates">
+      {% if entry.start_date and entry.end_date %}
+        {% if entry.reading_duration %}<b>{{ entry.reading_duration }}</b>{% endif %}
+        {% if grid and entry.start_date|date:"Y" == entry.end_date|date:"Y" %}
+          {{ entry.start_date|date:"M j" }} – {{ entry.end_date|date:"M j, Y" }}
+        {% else %}
+          <time datetime="{{ entry.start_date|date:'Y-m-d' }}">{{ entry.start_date|date_format:user }}</time> –
+          <time datetime="{{ entry.end_date|date:'Y-m-d' }}">{{ entry.end_date|date_format:user }}</time>
+        {% endif %}
+      {% elif entry.start_date %}
+        Started <time datetime="{{ entry.start_date|date:'Y-m-d' }}">{{ entry.start_date|date_format:user }}</time>
+      {% else %}
+        Finished <time datetime="{{ entry.end_date|date:'Y-m-d' }}">{{ entry.end_date|date_format:user }}</time>
+      {% endif %}
+    </small>
+  {% endif %}
+{% endif %}

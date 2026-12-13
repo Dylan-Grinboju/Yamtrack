@@ -1995,6 +1995,22 @@ class Book(Media):
         if left_backlog:
             ReadingPick.objects.filter(book=self).delete()
 
+    @property
+    def reading_duration(self):
+        """Count elapsed local calendar days, including for date-only imports."""
+        if (
+            self.status != Status.COMPLETED
+            or not self.start_date
+            or not self.end_date
+            or self.end_date < self.start_date
+        ):
+            return ""
+        start = timezone.localdate(self.start_date)
+        days = (timezone.localdate(self.end_date) - start).days
+        if not days:
+            return "Same day"
+        return "1 day" if days == 1 else f"{days} days"
+
 
 class ReadingPick(models.Model):
     """A handpicked backlog entry. Insertion order is the reading order."""

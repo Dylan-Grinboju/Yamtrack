@@ -5,11 +5,5 @@
           data-score="{{ entry.score|default_if_none:''|floatformat:'-1u' }}" aria-label="Rate {{ entry.item.title }}">
     {% include "app/icons/star.svg" %}<span>{{ entry.score|floatformat:"-1" }}</span>
   </button>
-  <button type="button" class="f-save" data-save
-          aria-label="Edit lists for {{ entry.item.title }}"
-          aria-pressed="{% if entry.item_id in member_ids %}true{% else %}false{% endif %}"
-          hx-get="{% media_view_url 'lists_modal' entry.item %}?folio=1&amp;return_url={{ request.get_full_path|urlencode }}"
-          hx-target="#folio-lists-body">
-    {% include "app/icons/bookmark.svg" %}
-  </button>
+  {% if not grid %}{% include "app/folio/bookmark.html" %}{% endif %}
 </div>

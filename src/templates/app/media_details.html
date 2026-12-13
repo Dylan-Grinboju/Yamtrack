@@ -308,6 +308,13 @@
                 </div>
               {% endif %}
 
+              {% if current_instance.reading_duration %}
+                <div class="flex @max-[210px]:flex-col justify-between text-sm">
+                  <span class="text-gray-400">Time to finish</span>
+                  <span class="text-gray-200">{{ current_instance.reading_duration }}</span>
+                </div>
+              {% endif %}
+
               {% if media_type != MediaTypes.MOVIE.value %}
                 <div class="flex @max-[210px]:flex-col justify-between text-sm">
                   <span class="text-gray-400">Progress:</span>
@@ -647,6 +654,7 @@
                     <p class="text-xs text-gray-400 mt-0.5">
                       {% if user_media.start_date and user_media.end_date %}
                         {{ user_media.start_date|datetime_format:user }} – {{ user_media.end_date|datetime_format:user }}
+                        {% if user_media.reading_duration %} · {{ user_media.reading_duration }}{% endif %}
                       {% elif user_media.start_date %}
                         Started {{ user_media.start_date|datetime_format:user }}
                       {% else %}

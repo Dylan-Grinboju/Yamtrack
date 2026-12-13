@@ -12,6 +12,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="keywords" content="Yamtrack, Media Tracker">
     <meta name="description" content="Search and track media on Yamtrack.">
+    {% if home_layout == "folio" %}
+      <link rel="preload" href="{% static 'fonts/manrope.woff2' %}" as="font" type="font/woff2" crossorigin>
+      {# An uncached HTMX history request would receive a library fragment. #}
+      <meta name="htmx-config" content='{"refreshOnHistoryMiss":true}'>
+    {% endif %}
 
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-status-bar-style" content="black-translucent">

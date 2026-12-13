@@ -220,6 +220,53 @@ class FolioTests(TestCase):
         self.assertEqual(ReadingPick.objects.count(), 2)
         self.assertContains(self.library("book"), "Book 2")
 
+    def test_reading_dates(self):
+        """Record reading transitions and keep the first start across pauses."""
+        book = self.book(1)
+        self.change(book, Status.IN_PROGRESS)
+        book.refresh_from_db()
+        self.assertEqual(timezone.localdate(book.start_date), timezone.localdate())
+        self.assertIsNone(book.end_date)
+        self.assertContains(self.client.get("/"), "Started ")
+        self.change(book, Status.PAUSED)
+        start = book.start_date - timedelta(days=8)
+        Book.objects.filter(pk=book.pk).update(start_date=start)
+        self.change(book, Status.IN_PROGRESS)
+        self.change(book, Status.COMPLETED)
+        book.refresh_from_db()
+        self.assertEqual(book.start_date, start)
+        self.assertEqual(timezone.localdate(book.end_date), timezone.localdate())
+        for layout in ("grid", "table"):
+            page = self.library("book", status=Status.COMPLETED, layout=layout)
+            self.assertContains(page, "<b>8 days</b>")
+        item = book.item
+        details = reverse(
+            "media_details", args=[item.source, "book", item.media_id, "book"]
+        )
+        with patch("app.providers.services.get_media_metadata") as metadata:
+            metadata.return_value = {
+                "media_type": "book",
+                "source": item.source,
+                "media_id": item.media_id,
+                "title": item.title,
+                "image": item.image,
+            }
+            self.assertContains(self.client.get(details), "8 days")
+
+    def test_imported_dates(self):
+        """An incomplete or reversed range never implies a reading duration."""
+        book = self.book(1, Status.COMPLETED)
+        book.end_date = self.now
+        book.save()
+        self.assertContains(self.library("book", status="All"), "Finished ")
+        self.assertEqual(book.reading_duration, "")
+        book.start_date = self.future
+        self.assertEqual(book.reading_duration, "")
+        book.start_date = self.now
+        self.assertEqual(book.reading_duration, "Same day")
+        book.start_date = self.past
+        self.assertEqual(book.reading_duration, "1 day")
+
     def test_dnf_archive_and_scores(self):
         """Scores and state changes belong only to their own tracking entry."""
         book = self.book(1, Status.IN_PROGRESS)
