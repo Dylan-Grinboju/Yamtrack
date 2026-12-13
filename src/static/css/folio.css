@@ -5,12 +5,6 @@
   font-weight: 200 800;
   font-display: swap;
 }
-@font-face {
-  font-family: Literata;
-  src: url("../fonts/literata.woff2") format("woff2");
-  font-weight: 200 900;
-  font-display: swap;
-}
 :root[data-theme="folio"] {
   color-scheme: light;
   --wine: #562331;
@@ -23,7 +17,7 @@
   --muted: #73645e;
   --line: #dfd4c7;
   --accent: #91372e;
-  --heading: Literata, Georgia, serif;
+  --folio-font: Manrope, system-ui, sans-serif;
   --color-gray-100: var(--ink);
   --color-gray-200: #40312e;
   --color-gray-300: #5a4741;
@@ -37,7 +31,7 @@
   --color-indigo-500: #9f4d42;
   --color-indigo-600: var(--wine);
   --color-indigo-700: #703446;
-  font-family: Manrope, system-ui, sans-serif;
+  font-family: var(--folio-font);
   font-weight: 550;
   background: var(--canvas);
 }
@@ -63,7 +57,7 @@ main > .container:not(:has(.f-page)) { padding-inline: clamp(16px, 4vw, 42px); }
 :where(main, aside) :is(.text-green-400,.text-emerald-400,.text-green-300) { color: #266447; }
 :where(main, aside) :is(.text-red-400,.text-red-300) { color: #a23229; }
 :where(main, aside) :is(.text-yellow-400,.text-yellow-300) { color: #a76708; }
-:where(main, aside) h1 { font-family: var(--heading); letter-spacing: -.03em; }
+:where(main, aside) h1 { font-family: var(--folio-font); letter-spacing: -.03em; }
 @media (min-width: 40rem) {
   .list-search-result { background-color: var(--control); }
 }
@@ -84,7 +78,7 @@ main > .container:not(:has(.f-page)) { padding-inline: clamp(16px, 4vw, 42px); }
 .f-mast nav, .f-links { gap: clamp(14px,1.7vw,24px); height: 100%; font-weight: 700; font-size: 15px; }
 .f-mast a { height: 100%; gap: 7px; }
 .f-mast a:hover { color: #ffcf96; }
-.f-mast .f-brand { position: absolute; left: 50%; transform: translateX(-50%); font: 640 30px/1 var(--heading); color: #fff1d6; letter-spacing: -.045em; padding-bottom: 6px; gap: 0; }
+.f-mast .f-brand { position: absolute; left: 50%; transform: translateX(-50%); font: 800 30px/1 var(--folio-font); color: #fff1d6; letter-spacing: -.045em; gap: 0; }
 .f-brand span { color: #ffab6d; }
 .f-mast svg, .f-utilities svg, .f-page svg { width: 19px; height: 19px; flex: none; }
 .f-mast nav svg { display: none; }
@@ -110,7 +104,7 @@ html:has(.finder[open]) { overflow: hidden; }
   overflow: hidden;
   color: var(--ink);
   background: var(--surface);
-  font: 590 15px/1.4 Manrope, system-ui, sans-serif;
+  font: 590 15px/1.4 var(--folio-font);
   box-shadow: 0 20px 64px #2510114d;
 }
 .finder::backdrop { background: #26131782; backdrop-filter: blur(4px); }
@@ -127,7 +121,7 @@ html:has(.finder[open]) { overflow: hidden; }
   width: 0;
   min-width: 0;
   flex: 1;
-  font: 635 24px/1.55 var(--heading);
+  font: 700 24px/1.55 var(--folio-font);
   letter-spacing: -.035em;
   padding: 0 0 4px;
   border: 0;
@@ -144,7 +138,7 @@ html:has(.finder[open]) { overflow: hidden; }
 .finder-head:focus-within { border-color: #bc8c76; }
 .finder [data-clear], .finder-close { justify-content: center; color: var(--muted); }
 .finder [data-clear] { width: 34px; height: 34px; border-radius: 50%; }
-.finder-close, .finder kbd { font: 650 13px/1.5 Manrope, sans-serif; background: #f8f3ea; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+.finder-close, .finder kbd { font: 650 13px/1.5 var(--folio-font); background: #f8f3ea; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
 .finder button:hover { color: var(--wine); }
 .finder [data-clear]:hover, .finder-types button:hover, .finder-close:hover { background: var(--control); }
 .finder-scopes, .finder-footer { justify-content: space-between; gap: 12px; padding: 0 22px; }
@@ -183,7 +177,7 @@ html:has(.finder[open]) { overflow: hidden; }
   text-align: center;
 }
 .finder-preview img { height: 166px; max-width: 100%; border-radius: 5px; box-shadow: 0 6px 16px #39161135; margin-bottom: 13px; }
-.finder-preview strong { font: 665 17px/1.32 var(--heading); letter-spacing: -.025em; }
+.finder-preview strong { font: 750 17px/1.32 var(--folio-font); letter-spacing: -.025em; }
 .finder-preview a, .finder-footer button { color: var(--accent); font-weight: 790; font-size: 14px; gap: 7px; }
 .finder-preview a { margin-top: 11px; color: var(--wine); }
 .finder-preview a:hover, .finder-footer button:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -206,7 +200,7 @@ html:has(.finder[open]) { overflow: hidden; }
   .finder-field { background: var(--surface); padding: 0 10px; gap: 6px; border-radius: 9px; height: 42px; }
   .finder-field:focus-within { box-shadow: 0 0 0 2px #f4c88e; }
   .finder-field > svg { width: 19px; height: 19px; }
-  .finder-field input { font: 660 16px/1.4 Manrope, sans-serif; padding: 0; letter-spacing: -.025em; }
+  .finder-field input { font: 660 16px/1.4 var(--folio-font); padding: 0; letter-spacing: -.025em; }
   .finder [data-clear] { width: 29px; }
   .finder-type { display: flex; align-items: center; color: var(--wine); min-height: 26px; font-size: 13px; border-left: 1px solid var(--line); padding-left: 8px; gap: 3px; }
   .finder-type span { max-width: 22vw; overflow: hidden; text-overflow: ellipsis; }
@@ -229,8 +223,8 @@ html:has(.finder[open]) { overflow: hidden; }
   .finder-footer { height: 47px; justify-content: center; }
 }
 
-.f-page { font: 600 16px/1.38 Manrope, system-ui, sans-serif; letter-spacing: -.012em; font-variant-numeric: tabular-nums; color:var(--ink); }
-.f-page :where(h1,h2) { font: 630 33px/1.24 var(--heading); letter-spacing: -.038em; }
+.f-page { font: 600 16px/1.38 var(--folio-font); letter-spacing: -.012em; font-variant-numeric: tabular-nums; color:var(--ink); }
+.f-page :where(h1,h2) { font: 750 33px/1.24 var(--folio-font); letter-spacing: -.038em; }
 .f-page h2 { font-size: 25px; }
 .f-page h3 { color: #753c32; font-size: 16px; font-weight: 800; }
 .f-page strong, .f-page b { font-weight: 790; }
