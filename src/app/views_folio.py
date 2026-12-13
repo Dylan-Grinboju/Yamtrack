@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -169,6 +170,18 @@ def change(request, media_type, instance_id):
                 entry.end_date = now
         entry.status = value
         entry.save()
+        if isinstance(entry, Book) and value == Status.COMPLETED:
+            # Offer the first handpicked book without starting it on the user's behalf.
+            user = request.user
+            following = None if folio.current_book(user) else folio.picks(user).first()
+            messages.success(
+                request,
+                render_to_string(
+                    "app/folio/finished.html",
+                    {"book": entry, "following": following},
+                    request=request,
+                ),
+            )
     return helpers.redirect_back(request)
 
 

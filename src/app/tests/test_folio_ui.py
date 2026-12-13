@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from playwright.sync_api import expect, sync_playwright
 
-from app.models import Book, Item, Status
+from app.models import Book, Item, ReadingPick, Status
 from app.tests import fakes
 from events.models import Event
 from lists.models import CustomList
@@ -49,6 +49,19 @@ class FolioBrowserTests(StaticLiveServerTestCase):
             ]
         )
         self.page.route("**/example.com/**", lambda route: route.abort())
+        # Record even short transitions without sleeping or racing their finish.
+        self.page.add_init_script("""
+            window.motion = [];
+            const animate = Element.prototype.animate;
+            Element.prototype.animate = function(frames, options) {
+                const animation = animate.call(this, frames, options);
+                motion.push({target: this, frames});
+                if (this.closest('[data-star]')) {
+                    sessionStorage.stars = Number(sessionStorage.stars || 0) + 1;
+                }
+                return animation;
+            };
+        """)
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         return self.page
@@ -93,6 +106,9 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         expect(preview).to_contain_text("Book · 1925")
         hits.nth(1).hover()
         expect(preview).to_contain_text("Gatsby 2")
+        self.assertTrue(
+            page.evaluate("motion.some(m => m.target.matches('.finder-preview img'))")
+        )
         dialog.get_by_role("button", name="Movies").click()
         expect(hits.first).to_have_attribute("href", "/details/tmdb/movie/1/gatsby-1")
         dialog.get_by_role("button", name="Books").click()
@@ -122,6 +138,9 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         page.get_by_role("button", name="Search Yamtrack").click()
         field.fill("Hades")
         expect(hits.first).to_contain_text("Hades 1")
+        self.assertTrue(
+            page.evaluate("motion.some(m => m.target.matches('.finder-hit'))")
+        )
         page.route("**/details/**", lambda route: route.fulfill(body="Opened"))
         field.press("ArrowDown")
         field.press("Enter")
@@ -214,6 +233,89 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         expect(row).to_have_attribute("data-clicked", "A")
         self.assertEqual(self.errors, [])
 
+    def test_advance_episode(self):
+        """Advance and undo on a phone, retaining controls with reduced motion."""
+        fakes.patch_metadata(self)
+        season = fakes.make_season(self.book.user)
+        for number in (1, 2):
+            Event.objects.create(
+                item=season.item, content_number=number, datetime=timezone.now()
+            )
+        page = self.open_page()
+        page.goto(self.live_server_url)
+        self.assertTrue(
+            page.evaluate("motion.some(m => m.target.matches('.f-cascade-title path'))")
+        )
+        page.locator(".f-posters .f-check").click()
+        expect(page.locator(".f-episodes")).to_contain_text("S01 E02")
+        expect(page.locator("[data-undo]")).to_contain_text("S01 E01")
+        self.assertTrue(
+            page.evaluate("motion.some(m => m.target.matches('.f-outgoing'))")
+        )
+        page.emulate_media(reduced_motion="reduce")
+        page.get_by_role("button", name="Undo").click()
+        expect(page.locator(".f-posters")).to_contain_text("S01 E01")
+        page.reload()
+        page.locator(".f-posters .f-check").click()
+        expect(page.locator(".f-episodes")).to_contain_text("S01 E02")
+        self.assertEqual(page.evaluate("motion.length"), 0)
+        self.assertEqual(self.errors, [])
+
+    @patch("app.providers.services.get_media_metadata")
+    def test_cover_to_details(self, metadata):
+        """A poster expands from the tapped cover once, even across a full load."""
+        movie = fakes.make_movie(
+            self.book.user, item_fields={"title": "Arrival"}, status=Status.PLANNING
+        )
+        metadata.return_value = {
+            "media_id": movie.item.media_id,
+            "media_type": "movie",
+            "source": "tmdb",
+            "title": movie.item.title,
+            "image": movie.item.image,
+        }
+        page = self.open_page()
+        page.route(
+            "**/example.com/**",
+            lambda route: route.fulfill(
+                content_type="image/svg+xml",
+                body='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 3"/>',
+            ),
+        )
+        page.goto(f"{self.live_server_url}/reader/movie?status=All")
+        page.locator(".f-cover").click()
+        expect(page.locator("[data-detail-cover]")).to_be_visible()
+        page.wait_for_function("""motion.some(m =>
+            m.target.matches('[data-detail-cover]') &&
+            m.frames[0].transform?.includes('scale(')
+        )""")
+        self.assertIsNone(page.evaluate("sessionStorage.getItem('folio:cover')"))
+        self.assertEqual(self.errors, [])
+
+    def test_finish_book(self):
+        """Celebrate completion and offer the first pick without starting it."""
+        fakes.patch_metadata(self)
+        self.book.status = Status.IN_PROGRESS
+        self.book.save()
+        following = Book.objects.create(
+            user=self.book.user,
+            item=fakes.make_item("book", "2", title="Piranesi"),
+            status=Status.PLANNING,
+        )
+        ReadingPick.objects.create(book=following)
+        page = self.open_page()
+        page.goto(self.live_server_url)
+        page.get_by_role("button", name="Mark finished").click()
+        toast = page.locator("#messages-list .f-finished")
+        expect(toast).to_contain_text("Finished Dune")
+        expect(page.locator(".f-reading")).to_contain_text("Choose a book")
+        self.assertTrue(page.evaluate("motion.some(m => m.target.matches('.f-fleck'))"))
+        toast.get_by_role("link", name="Next to read Piranesi").click()
+        expect(page.locator(".f-states [aria-current]")).to_contain_text("Next to read")
+        expect(page.locator(".f-entry")).to_contain_text("Piranesi")
+        expect(page.get_by_role("button", name="Start", exact=True)).to_be_visible()
+        self.assertEqual(self.errors, [])
+
     def test_library_flows(self):
         """Scroll to DNF, rate, save to a list and start a book."""
         page = self.open_page()
@@ -228,16 +330,36 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         last.click()
         expect(rail.locator("[aria-current]")).to_contain_text("DNF")
         expect(rail.locator("[aria-current]")).to_be_in_viewport()
+        expect(rail.locator(".f-slide-in")).to_contain_text("DNF")
+        page.go_back()
+        expect(rail.locator("[aria-current]")).to_contain_text("All")
+        page.get_by_label("More states").click()
+        expect(last).to_be_in_viewport()
         rail.get_by_text("All", exact=False).click()
         page.get_by_label("Rate Dune").click()
         page.get_by_label("8 out of 10", exact=True).click()
         expect(page.get_by_label("Rate Dune")).to_contain_text("8")
+        self.assertEqual(page.evaluate("sessionStorage.stars"), "8")
         page.get_by_label("Edit lists for Dune").click()
         page.get_by_label("Book club").check()
         page.get_by_role("button", name="Save changes").click()
         expect(page.get_by_label("Edit lists for Dune")).to_have_attribute(
             "aria-pressed", "true"
         )
+        expect(page.locator("[data-saved-item]")).to_have_attribute(
+            "data-saved-list", str(self.collection.pk)
+        )
+        self.assertTrue(
+            page.evaluate("motion.some(m => m.target.matches('.f-flight'))")
+        )
+        page.get_by_role("button", name="Custom lists").click()
+        page.locator("#folio-collections").get_by_text("Book club").click()
+        expect(page.locator(".f-list-name")).to_have_text("Book club")
+        expect(page.locator(".f-entry")).to_contain_text("Dune")
+        page.go_back()
+        expect(page.locator(".f-list-name")).to_have_count(0)
+        expect(page.locator("dialog[open]")).to_have_count(0)
+        expect(page.locator(".f-flight")).to_have_count(0)
         page.locator(".f-entry .f-status").click()
         page.locator("#folio-status").get_by_text("Next to read").click()
         page.get_by_role("button", name="Start", exact=True).click()

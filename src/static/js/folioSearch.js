@@ -18,6 +18,7 @@
       target.addEventListener(name, handler, { signal: lifetime.signal, capture });
     let pending, timer, selected, usingKeys;
     let rows = [];
+    let firstQuery = true;
 
     function syncFilters() {
       const label = type.selectedOptions[0].textContent;
@@ -36,7 +37,7 @@
       }
     }
 
-    function highlight(index, keyboard = false) {
+    function highlight(index, keyboard = false, first = false) {
       usingKeys = keyboard;
       one('[data-enter]').textContent = keyboard ? 'Open' : 'All results';
       list.children[selected]?.setAttribute('aria-selected', 'false');
@@ -52,6 +53,7 @@
       preview.querySelector('[data-info]').textContent = [row.type, row.year].filter(Boolean).join(' · ');
       preview.querySelector('a').href = row.url;
       preview.querySelector('[data-open-label]').textContent = 'Open ' + (row.type === 'TV Show' ? 'show' : row.type.toLowerCase());
+      window.folioMotion?.preview(preview, first);
     }
 
     function render(data) {
@@ -74,7 +76,9 @@
       input.setAttribute('aria-expanded', Boolean(rows.length));
       if (rows.length) {
         notice.textContent = data.partial ? 'Some sources are unavailable.' : '';
-        highlight(0);
+        window.folioMotion?.matches(list, firstQuery);
+        highlight(0, false, firstQuery);
+        if (input.value.trim()) firstQuery = false;
       } else if (data.partial) {
         notice.textContent = 'Search is temporarily unavailable. Try another source or retry in a moment.';
       } else {
@@ -128,6 +132,7 @@
     }
 
     function changeScope() {
+      firstQuery = true;
       syncFilters();
       schedule();
       input.focus({ preventScroll: true });
@@ -143,6 +148,7 @@
       if (e.target.matches('select')) changeScope();
     });
     on(one('[data-clear]'), 'click', () => {
+      firstQuery = true;
       input.value = '';
       input.focus();
       schedule();
@@ -191,6 +197,7 @@
       fit();
     }
     dialog.showModal();
+    window.folioMotion?.dialog(dialog);
     syncFilters();
     input.focus({ preventScroll: true });
     input.select();

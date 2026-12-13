@@ -1,5 +1,5 @@
 {% load app_tags %}
-<article class="f-entry">
+<article class="f-entry" data-item="{{ entry.item_id }}">
   {% if position %}<small class="f-number">{{ position }}</small>{% endif %}
   <a class="f-cover" href="{{ entry.item|media_url }}" tabindex="-1" aria-hidden="true">
     <img src="{{ entry.item.image|default:IMG_NONE }}" alt="" loading="lazy">

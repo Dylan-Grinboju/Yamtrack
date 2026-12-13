@@ -55,7 +55,9 @@ body > .fixed:has(#messages-list) { left: 0; }
 body > .flex > .flex-1 { min-height: calc(100svh - 72px); }
 main > .container:has(.f-page) { max-width: 1200px; padding: 0 clamp(18px, 3vw, 40px) 48px; }
 main > .container:not(:has(.f-page)) { padding-inline: clamp(16px, 4vw, 42px); }
-:where(main, aside, #site-search, #messages-list) .text-white { color: var(--ink); }
+:where(main, aside, #site-search) .text-white { color: var(--ink); }
+#messages-list .toast-success { color:var(--surface); background:var(--wine); border-color:var(--wine); }
+#messages-list .toast-success > svg { color:#ffc875; }
 :is([class*="bg-indigo-6"],[class*="bg-red-6"],[class*="bg-emerald-6"],[class*="bg-black/"],[class*="bg-blue-6"]):is(.text-white, .text-gray-200),
 :is(.bg-indigo-600, .bg-red-600, .bg-emerald-600, .bg-black\/70) .text-white { color: white; }
 :where(main, aside) :is(.text-green-400,.text-emerald-400,.text-green-300) { color: #266447; }
@@ -312,6 +314,59 @@ html:has(.finder[open]) { overflow: hidden; }
 .f-states span { border-radius:6px; background:#eee8dc; min-width:22px; color:#685954; text-align:center; font-size:12px; font-weight:740; padding:2px 5px; }
 .f-states [aria-current] { font-weight:800; color:var(--accent); box-shadow:inset 0 -3px currentColor; }
 .f-states [aria-current] span { color:var(--canvas); background:var(--accent); }
+
+/* Cascade. Keep the final layout and hit targets intact throughout a reveal. */
+.f-cascade-title { position:relative; }
+.f-cascade-title > span { display:block; overflow:hidden; padding-bottom:.14em; margin-bottom:-.14em; }
+.f-cascade-title span span { display:inline-block; }
+.f-page .f-cascade-title svg { position:absolute; width:96%; height:24%; right:-.15em; bottom:-.32em; pointer-events:none; }
+.f-cascade-title path { stroke:#df8a3e; fill:none; stroke-width:3.5; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; }
+.f-print { display:block; position:relative; overflow:hidden; border-radius:5px; }
+.f-flight,.f-outgoing { position:fixed; z-index:45; pointer-events:none; }
+.f-flight { object-fit:cover; border-radius:4px; box-shadow:0 6px 14px #33130e38; }
+.f-outgoing { overflow:hidden; background:var(--canvas); }
+.f-outgoing img { max-height:100%; }
+.f-outgoing .f-print img { width:100%; height:clamp(155px,16vw,200px); }
+.f-finished { overflow-wrap:anywhere; }
+.f-finished strong { position:relative; }
+.f-finished a { display:flex; gap:12px; align-items:center; margin-top:9px; }
+.f-finished img { width:34px; height:50px; object-fit:cover; border-radius:3px; }
+.f-finished svg { width:18px; height:18px; flex:none; }
+.f-fleck { position:absolute; left:0; top:50%; background:#ffc875; height:7px; width:3px; pointer-events:none; border-radius:2px; }
+.f-fleck:nth-child(even) { background:#fff0d2; }
+@media (prefers-reduced-motion:no-preference) {
+  /* Native dialogs release focus immediately. Capable browsers also fade them out. */
+  @supports (transition-behavior: allow-discrete) {
+    :is(.finder,.f-dialog):not([open]),:is(.finder,.f-dialog):not([open])::backdrop {
+      opacity:0; pointer-events:none;
+      transition:opacity 150ms ease-out, translate 150ms ease-out, overlay 150ms allow-discrete, display 150ms allow-discrete;
+    }
+    :is(.finder,.f-dialog):not([open]) { translate:0 -7px; }
+    :is(.finder,.f-dialog):not([open]) * { pointer-events:none; }
+    @media (max-width:740px), (max-height:440px) {
+      :is(.finder,.f-dialog):not([open]) { translate:0 18px; }
+    }
+  }
+  .f-print::after { content:""; position:absolute; inset:0; pointer-events:none; transform:translateX(-140%); background:linear-gradient(108deg,transparent 26%,#fff9d76b 49%,transparent 72%); }
+  .f-print.f-gleam::after { animation:folio-light 790ms var(--glint-delay) ease-out; }
+  @keyframes folio-light { to { transform:translateX(140%); } }
+  .f-states .f-slide-in { position:relative; box-shadow:none; }
+  .f-slide-in::after { content:""; position:absolute; inset:auto 0 0; height:3px; background:currentColor; transform-origin:left; animation:folio-ink 360ms cubic-bezier(.35,.03,.17,1); }
+  @keyframes folio-ink { from { transform:translateX(var(--from-x)) scaleX(var(--from-scale)); } }
+  .f-dialog[open]::backdrop,.finder[open]::backdrop { animation:folio-dim 180ms ease-out; }
+  @keyframes folio-dim { from { opacity:0; } }
+  .f-members input:checked { animation:folio-tick 235ms ease-out; }
+  @keyframes folio-tick { 0% { transform:scale(.85); } 65% { transform:scale(1.15); } }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .f-cover img,.f-print,.f-print img { transition:transform .45s cubic-bezier(.18,1,.32,1),box-shadow .4s; }
+  .f-cover:hover img,.f-posters:not(.dragging) a:hover .f-print { transform:translateY(-4px); box-shadow:0 7px 13px -5px #351b1955; }
+  .f-posters:not(.dragging) a:hover img { transform:scale(1.06); }
+  .f-posters:not(.dragging) a:hover .f-print:not(.f-gleam)::after { animation:folio-light 660ms ease-out; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #messages-list > div:has(.f-finished, [data-saved-item], [data-undo]) { translate:none !important; transform:none !important; transition-property:opacity !important; }
+}
 .f-track button { display:flex; align-items:center; position:absolute; inset:0 auto 1px 0; width:43px; z-index:1; color:var(--accent); background:linear-gradient(90deg,var(--canvas) 55%,transparent); }
 .f-track [data-slide="1"] { left:auto; right:0; justify-content:flex-end; background:linear-gradient(-90deg,var(--canvas) 55%,transparent); }
 .f-lists,.f-lists>div,.f-collection,.f-collection span { display:flex; align-items:center; }
@@ -430,7 +485,7 @@ html:has(.finder[open]) { overflow: hidden; }
   .f-shows { grid-template-columns:1fr; gap:20px; }
   .f-shows section:first-child { padding:0; }
   .f-shows section+section { border:0; padding:0; }
-  .f-posters img { height:auto; aspect-ratio: 4/5; }
+  .f-posters img,.f-outgoing .f-print img { height:auto; aspect-ratio: 4/5; }
   .f-reading { display:block; }
   .f-reading>div:first-child { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
   .f-soon { grid-template-columns:1fr 1fr; gap:22px 10px; }
