@@ -578,6 +578,10 @@ USER_MESSAGE_RETENTION_DAYS = config(
     cast=int,
 )
 CELERY_BEAT_SCHEDULE = {
+    "refresh_book_follows": {
+        "task": "Refresh book follows",
+        "schedule": 60 * 60 * 24,
+    },
     "reload_calendar": {
         "task": "Reload calendar",
         "schedule": 60 * 60 * 24,  # every 24 hours

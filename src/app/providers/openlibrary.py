@@ -134,7 +134,7 @@ async def async_book(media_id):
     cache_key = f"{Sources.OPENLIBRARY.value}_{MediaTypes.BOOK.value}_{media_id}"
     data = cache.get(cache_key)
 
-    if data is None:
+    if data is None or "authors" not in data:
         book_url = f"https://openlibrary.org/books/{media_id}.json"
 
         try:
@@ -176,6 +176,10 @@ async def async_book(media_id):
             get_ratings(response_work),
         )
         score, score_count = await ratings_task
+        names = await authors_task
+        series = response_book.get("series") or response_work.get("series") or []
+        if isinstance(series, str):
+            series = [series]
 
         data = {
             "media_id": media_id,
@@ -183,6 +187,8 @@ async def async_book(media_id):
             "source_url": f"https://openlibrary.org/books/{media_id}",
             "media_type": MediaTypes.BOOK.value,
             "title": response_book["title"],
+            "authors": [{"name": name} for name in names or []],
+            "series": [{"name": name} for name in series if isinstance(name, str)],
             "max_progress": response_book.get("number_of_pages"),
             "image": get_cover_image_url(response_book),
             "synopsis": get_description(response_book, response_work),
@@ -193,7 +199,7 @@ async def async_book(media_id):
                 "physical_format": get_physical_format(response_book),
                 "number_of_pages": response_book.get("number_of_pages"),
                 "publish_date": get_publish_date(response_book),
-                "author": await authors_task,
+                "author": names,
                 "publishers": get_publishers(response_book),
                 "isbn": get_isbns(response_book),
             },

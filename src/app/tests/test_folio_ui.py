@@ -227,6 +227,61 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         expect(path).to_have_css("opacity", "0")
         self.assertEqual(self.errors, [])
 
+    @patch("app.providers.hardcover._graphql")
+    def test_book_catalog(self, graphql):
+        """Follow both links, discover a release and manage follows on mobile."""
+        author = {"name": "Frank Herbert", "id": 91}
+        series = {"name": "Dune Chronicles", "id": 92}
+        book = {
+            "title": "Dune",
+            "slug": "dune",
+            "id": 93,
+            "pages": 412,
+            "release_date": "1965-08-01",
+            "contributions": [{"contribution": "Author", "author": author}],
+            "book_series": [{"position": 1, "series": series}],
+        }
+        future = {
+            **book,
+            "id": 94,
+            "title": "An upcoming book",
+            "release_date": (timezone.localdate() + timedelta(days=90)).isoformat(),
+        }
+
+        def lookup(query, **_kwargs):
+            if "GetBookDetails" in query:
+                return {"books_by_pk": book}
+            if "AuthorBooks" in query:
+                return {"profile": author, "books": [book]}
+            if "SeriesBooks" in query:
+                return {
+                    "profile": series,
+                    "book_series": [{"position": 1, "book": book}],
+                }
+            return {"books": [future]}
+
+        graphql.side_effect = lookup
+        page = self.open_page()
+        page.goto(f"{self.live_server_url}/details/hardcover/book/93/dune")
+        byline = page.locator(".book-byline")
+        expect(byline).to_contain_text("Dune Chronicles #1")
+        byline.get_by_text("Frank Herbert").click()
+        page.get_by_role("button", name="Follow author").click()
+        expect(page.get_by_role("button", name="Unfollow author")).to_be_visible()
+        page.locator(".book-catalog article").get_by_text("Dune Chronicles #1").click()
+        expect(page.get_by_text("Reading order")).to_be_visible()
+        page.get_by_role("button", name="Follow series").click()
+        expect(page.get_by_role("button", name="Unfollow series")).to_be_visible()
+        page.get_by_role("link", name="Coming soon").click()
+        expect(page.locator(".f-entry")).to_have_count(1)
+        expect(page.locator(".f-entry")).to_contain_text("An upcoming book")
+        page.locator(".f-follows summary").click()
+        page.get_by_role("button", name="Unfollow Frank Herbert").click()
+        expect(page.locator(".f-follows summary")).to_contain_text("Following · 1")
+        page.locator(".f-mast nav").get_by_text("Home").click()
+        expect(page.locator(".f-soon")).to_contain_text("An upcoming book")
+        self.assertEqual(self.errors, [])
+
     def test_list_and_drawer_colors(self):
         """Keep captions light over shaded artwork and menu links dark on hover."""
         self.collection.description = "Reading together"

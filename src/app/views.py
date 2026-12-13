@@ -32,6 +32,7 @@ from app.forms import EpisodeForm, ManualItemForm, get_form_class
 from app.models import (
     TV,
     BasicMedia,
+    BookFollow,
     Episode,
     Item,
     MediaTypes,
@@ -40,7 +41,7 @@ from app.models import (
     Status,
     UserMessage,
 )
-from app.providers import igdb, manual, omdb, services, tmdb
+from app.providers import hardcover, igdb, manual, omdb, services, tmdb
 from app.templatetags import app_tags
 from app.views_episodes import count_episodes, undo_message
 from events.models import Event
@@ -264,15 +265,20 @@ def media_list(request, username, media_type):
             status_filter = MediaStatusChoices.ALL
 
     # Get one page of the media list with filters applied
-    media_page = library.get_media_page(
-        target_user,
-        media_type,
-        status_filter,
-        sort_filter,
-        search_query,
-        filters,
-        page=page,
-    )
+    if "book_releases" in folio_context:
+        media_page = folio.book_release_page(
+            target_user, folio_context["book_releases"], filters, search_query, page
+        )
+    else:
+        media_page = library.get_media_page(
+            target_user,
+            media_type,
+            status_filter,
+            sort_filter,
+            search_query,
+            filters,
+            page=page,
+        )
 
     context = {
         **library.get_list_tools(request.user, target_user, media_type, filters),
@@ -371,6 +377,65 @@ def media_search(request):
     }
 
     return render(request, "app/search.html", context)
+
+
+@require_GET
+def book_catalog(request, kind, catalog_id):
+    """Show a Hardcover bibliography with this reader's tracking information."""
+    if kind not in BookFollow.Kind.values:
+        raise Http404
+    try:
+        page = max(1, int(request.GET.get("page", 1)))
+    except ValueError:
+        page = 1
+    data = hardcover.catalog(kind, catalog_id, page)
+    results = helpers.enrich_items_with_user_data(request, data["books"], "browse")
+    labels = folio.states("book")
+    for result in results:
+        if result["media"]:
+            result["label"] = labels[result["media"].status]
+    return render(
+        request,
+        "app/book_catalog.html",
+        {
+            "kind": kind,
+            "catalog_id": catalog_id,
+            "media_type": "book",
+            "profile": data,
+            "results": results,
+            "following": BookFollow.objects.filter(
+                user=request.user, kind=kind, catalog_id=catalog_id
+            ).exists(),
+        },
+    )
+
+
+@require_POST
+def book_follow(request, kind, catalog_id):
+    """Follow or unfollow a catalog entity without creating a tracking entry."""
+    if kind not in BookFollow.Kind.values:
+        raise Http404
+    target = {"user": request.user, "kind": kind, "catalog_id": catalog_id}
+    action = request.POST.get("action")
+    if action == "unfollow":
+        BookFollow.objects.filter(**target).delete()
+    elif action == "follow":
+        profile = hardcover.catalog(kind, catalog_id)
+        try:
+            dates = hardcover.upcoming(kind, catalog_id)
+        except services.ProviderAPIError:
+            dates = []
+            messages.warning(
+                request, "Could not load dates. The next daily refresh will retry."
+            )
+        BookFollow.objects.get_or_create(
+            **target, defaults={"name": profile["name"], "upcoming": dates}
+        )
+    else:
+        return HttpResponseBadRequest("Unknown follow action")
+    if request.GET.get("next"):
+        return helpers.redirect_back(request)
+    return redirect("book_catalog", kind=kind, catalog_id=catalog_id)
 
 
 @require_GET

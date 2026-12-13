@@ -264,6 +264,17 @@ html:has(.finder[open]) { overflow: hidden; }
 .f-title small { display:block; margin-top:4px; font-size:13.5px; }
 .f-title b { margin-right: 7px; white-space: nowrap; }
 .f-dates time { display:inline-block; }
+.book-byline a, .book-catalog a.text-indigo-400 { color:var(--accent); font-weight:740; }
+.book-catalog { max-width:1080px; margin:auto; overflow-wrap:anywhere; }
+.book-catalog img.rounded-full { width:64px; height:64px; }
+.book-catalog article img { width:84px; height:126px; }
+.f-follows { margin-top:18px; border-bottom:1px solid var(--line); padding-bottom:14px; }
+.f-follows summary { cursor:pointer; font-weight:750; color:var(--accent); }
+.f-follows .f-between { margin-top:10px; }
+.f-follows .f-link { white-space:normal; overflow-wrap:anywhere; }
+.f-follows small { margin-right:auto; }
+.f-rows .f-entry > .f-link { grid-row:1/3; grid-column:3/-1; }
+.f-grid .f-entry > .f-link { grid-column:1/-1; justify-self:start; }
 .f-grid .f-dates b { display:block; }
 :is(.f-rows, .f-books) .f-entry:has(.f-dates) { padding-block:9px; }
 .f-shows,.f-books { display:grid; grid-template-columns: 1fr 1fr; gap:0; margin: 1px 0 30px; }
@@ -415,7 +426,7 @@ html:has(.finder[open]) { overflow: hidden; }
 .f-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(166px,1fr)); gap:26px; }
 .f-grid .f-entry { display:grid; grid-template-columns:1fr auto; align-content:start; gap:8px 2px; min-width:0; position:relative; }
 .f-grid .f-art,.f-grid .f-title { grid-column:1/-1; }
-.f-grid .f-cover img { width:100%; height:auto; aspect-ratio:2/3; }
+.f-grid .f-art img { width:100%; height:auto; aspect-ratio:2/3; }
 .f-grid .f-title a { line-height:1.28; }
 .f-grid .f-status { grid-area:3/1; justify-self:start; }
 .f-grid .f-bits { grid-area:3/2; }

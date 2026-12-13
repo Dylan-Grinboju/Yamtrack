@@ -1,5 +1,6 @@
 import logging
 from datetime import timedelta
+from http import HTTPStatus
 
 from celery import shared_task
 from django.conf import settings
@@ -7,9 +8,27 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from app import metadata
-from app.models import UserMessage
+from app.models import BookFollow, UserMessage
+from app.providers import hardcover, services
 
 logger = logging.getLogger(__name__)
+
+
+@shared_task(name="Refresh book follows")
+def refresh_book_follows():
+    """Refresh each public catalog ID once and retain good dates during outages."""
+    targets = BookFollow.objects.values_list("kind", "catalog_id").distinct()
+    for kind, catalog_id in list(targets):
+        try:
+            releases = hardcover.upcoming(kind, catalog_id)
+        except services.ProviderAPIError as error:
+            logger.warning("Could not refresh %s %s: %s", kind, catalog_id, error)
+            if error.status_code == HTTPStatus.TOO_MANY_REQUESTS:
+                break
+            continue
+        BookFollow.objects.filter(kind=kind, catalog_id=catalog_id).update(
+            upcoming=releases
+        )
 
 
 @shared_task(name="Cleanup user messages")

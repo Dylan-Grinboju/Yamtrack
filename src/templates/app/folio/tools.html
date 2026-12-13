@@ -22,11 +22,13 @@
 <dialog id="folio-tools" class="f-dialog">
   <div class="f-between"><h2>Library tools</h2>
     <button data-close aria-label="Close">{% include "app/icons/x.svg" %}</button></div>
+  {% if active != "Coming soon" or media_type != "book" or collection %}
   <label>Sort by
     <select form="f-query" name="sort">
       {% for key, title in sort_choices %}<option value="{{ key }}" {% if key == current_sort %}selected{% endif %}>{{ title }}</option>{% endfor %}
     </select>
   </label>
+  {% endif %}
   <label>Genre
     <select form="f-query" name="genre">
       <option value="">All genres</option>

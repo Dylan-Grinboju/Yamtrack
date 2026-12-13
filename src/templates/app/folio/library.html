@@ -57,6 +57,21 @@
       <a class="f-link" href="{% querystring search=None genre=None year=None unrated=None page=None %}">Clear filters</a>
     </p>
   {% endif %}
+  {% if follows %}
+    <details class="f-follows">
+      <summary>Following · {{ follows|length }}</summary>
+      {% for follow in follows %}
+        <div class="f-between">
+          <a class="f-link" href="{% url 'book_catalog' follow.kind follow.catalog_id %}">{{ follow.name }}</a>
+          <small>{{ follow.get_kind_display }}</small>
+          <form method="post" action="{% url 'book_follow' follow.kind follow.catalog_id %}?next={{ request.get_full_path|urlencode }}">
+            {% csrf_token %}
+            <button class="f-btn" name="action" value="unfollow" aria-label="Unfollow {{ follow.name }}">Unfollow</button>
+          </form>
+        </div>
+      {% endfor %}
+    </details>
+  {% endif %}
   {% if overview %}
     <div class="f-books">
       <section>
@@ -94,13 +109,32 @@
         {% elif active == 'Dropped' and media_type == 'game' %}Set aside without beating the game.
         {% elif media_type == 'book' and active == 'Planning' %}{{ available }} spots open in Next to read.
         {% else %}{{ media_list.paginator.count }} title{{ media_list.paginator.count|pluralize }}{% endif %}</small>
-      <button class="f-link" data-open="folio-tools">{% include "app/icons/arrows-up-down.svg" %} {{ current_sort|no_underscore|title }}</button>
+      {% if active == "Coming soon" and media_type == "book" and not collection %}
+        <small>By release date</small>
+      {% else %}
+        <button class="f-link" data-open="folio-tools">{% include "app/icons/arrows-up-down.svg" %} {{ current_sort|no_underscore|title }}</button>
+      {% endif %}
     </div>
     <div class="{% if grid %}f-grid{% else %}f-rows{% endif %}">
       {% for entry in media_list %}
-        {% include "app/folio/entry.html" %}
+        {% if entry.date %}
+          <article class="f-entry">
+            <a class="f-art" href="{{ entry.item|media_url }}" tabindex="-1" aria-hidden="true">
+              <img loading="lazy" alt="" src="{{ entry.item.image }}">
+            </a>
+            <div class="f-title">
+              <a href="{{ entry.item|media_url }}">{{ entry.item.title }}</a>
+              <small><b>{{ entry.date|date:"M j, Y" }}</b> {{ entry.code }}</small>
+            </div>
+            <a class="f-link" href="{{ entry.item|media_url }}">View book →</a>
+          </article>
+        {% else %}
+          {% include "app/folio/entry.html" %}
+        {% endif %}
       {% empty %}
-        {% if not untracked %}
+        {% if active == "Coming soon" and media_type == "book" and not collection and not request.GET.search and not filters.as_params %}
+          <p class="f-quiet">No upcoming dates yet. Follow an author or series from a book page, or add an upcoming book to your backlog.</p>
+        {% elif not untracked %}
           <p class="f-quiet">No titles here yet. <a class="f-link" href="{{ media_type|sample_search }}">Browse {{ tab_label|lower }} →</a></p>
         {% endif %}
       {% endfor %}

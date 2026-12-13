@@ -5,12 +5,24 @@ from dataclasses import dataclass
 from datetime import date
 
 from django.apps import apps
+from django.core.paginator import Paginator
 from django.db.models import Count, Exists, F, Max, OuterRef, Prefetch, Q, Window
 from django.db.models.functions import RowNumber
 from django.http import Http404
 from django.utils import timezone
 
-from app.models import TV, Book, Episode, Item, MediaTypes, Season, Status
+from app import library
+from app.models import (
+    TV,
+    Book,
+    BookFollow,
+    Episode,
+    Item,
+    MediaTypes,
+    Season,
+    Sources,
+    Status,
+)
 from events.models import Event, SentinelDatetime
 from lists.models import CustomList, CustomListItem
 from users.themes import get_theme
@@ -170,9 +182,40 @@ def shows_for(user):
 class Release:
     """One upcoming release, even when several episodes air on the same day."""
 
-    item: Item
+    item: Item | dict
     date: date
     code: str = ""
+
+
+def _followed_releases(user, by_item):
+    """Add future catalog books once, preferring existing library entries."""
+    today = timezone.localdate().isoformat()
+    books = {}
+    for dates in BookFollow.objects.filter(user=user).values_list(
+        "upcoming", flat=True
+    ):
+        for book in dates:
+            if book["release_date"] > today:
+                books[book["media_id"]] = book
+    if not books:
+        return
+    tracked = Book.objects.filter(
+        user=user, item__source=Sources.HARDCOVER, item__media_id__in=books
+    ).select_related("item")
+    tracked_ids = set()
+    for entry in tracked:
+        tracked_ids.add(entry.item.media_id)
+        book = books[entry.item.media_id]
+        if entry.status in ACTIVE:
+            by_item.setdefault(
+                entry.item_id,
+                Release(entry.item, date.fromisoformat(book["release_date"])),
+            )
+    for key, book in books.items():
+        if key in tracked_ids:
+            continue
+        authors = ", ".join(author["name"] for author in book["authors"])
+        by_item[key] = Release(book, date.fromisoformat(book["release_date"]), authors)
 
 
 def releases(user, kind):
@@ -199,6 +242,8 @@ def releases(user, kind):
     )
     for item in dated:
         by_item.setdefault(item.pk, Release(item, item.release_date))
+    if kind == "book":
+        _followed_releases(user, by_item)
     return sorted(by_item.values(), key=lambda r: r.date)
 
 
@@ -297,6 +342,42 @@ def _special_state(ctx, user, kind):
     return None, None, set()
 
 
+def _release_state(request, ctx, kind, filters, rows):
+    """Show upcoming books as a permanent filter alongside the reading states."""
+    selected = request.GET.get("view") == "Coming soon"
+    include_follows = kind == "book" and not ctx["collection"]
+    if not selected and not include_follows:
+        return
+    upcoming = (
+        tv_releases(ctx["episodes"].values())
+        if kind == "tv"
+        else releases(request.user, kind)
+    )
+    if ctx["collection"]:
+        members = set(rows.values_list("item_id", flat=True))
+        upcoming = [
+            r for r in upcoming if isinstance(r.item, Item) and r.item.pk in members
+        ]
+    ctx["states"].append(("Coming soon", "Coming soon", len(upcoming)))
+    if not selected:
+        return
+    ctx["active"] = "Coming soon"
+    if include_follows:
+        ctx["book_releases"] = upcoming
+        ctx["follows"] = (
+            BookFollow.objects.filter(user=request.user)
+            .defer("upcoming")
+            .order_by("name")
+        )
+    ctx["dates"] = {r.item.pk: r for r in upcoming if isinstance(r.item, Item)}
+    filters.only_entries = set(
+        rows.filter(status__in=ACTIVE, item_id__in=ctx["dates"]).values_list(
+            "pk", flat=True
+        )
+    )
+    filters.exclude_entries = None
+
+
 def scope(request, kind, filters, status):
     """Apply private list and derived-state filters to the existing library query."""
     user = request.user
@@ -335,26 +416,12 @@ def scope(request, kind, filters, status):
         elif status == base:
             filters.exclude_entries = subset
     ctx["states"] = [(key, label, counts[key]) for key, label in choices.items()]
-    if request.GET.get("view") == "Coming soon":
-        active = "Coming soon"
-        upcoming = (
-            tv_releases(ctx["episodes"].values())
-            if kind == "tv"
-            else releases(user, kind)
-        )
-        ctx["dates"] = {release.item.pk: release for release in upcoming}
-        filters.only_entries = set(
-            rows.filter(status__in=ACTIVE, item_id__in=ctx["dates"]).values_list(
-                "pk", flat=True
-            )
-        )
-        filters.exclude_entries = None
-        ctx["states"].append((active, active, len(ctx["dates"])))
     ctx["active"] = active
+    _release_state(request, ctx, kind, filters, rows)
     ctx["finish_label"] = states(kind)[Status.COMPLETED]
     if (
         selected
-        and active == "All"
+        and ctx["active"] == "All"
         and not (filters.genre or filters.year or filters.unrated)
     ):
         ctx["untracked"] = selected.items.filter(
@@ -362,6 +429,25 @@ def scope(request, kind, filters, status):
             title__icontains=request.GET.get("search", ""),
         ).exclude(pk__in=rows.values("item_id"))
     return ctx
+
+
+def book_release_page(user, upcoming, filters, search, page):
+    """Paginate tracked books and untracked announcements together by date."""
+    entries = library.get_filtered_queryset(user, "book", "All", search, filters)
+    tracked = {entry.item_id: entry for entry in entries}
+    matches = []
+    years = filters.year_range()
+    for release in upcoming:
+        if isinstance(release.item, Item):
+            if release.item.pk in tracked:
+                matches.append(tracked[release.item.pk])
+        elif (
+            search.casefold() in release.item["title"].casefold()
+            and (not years or years[0] <= release.date.year <= years[1])
+            and (not filters.genre or filters.genre in release.item["genres"])
+        ):
+            matches.append(release)
+    return Paginator(matches, library.ITEMS_PER_PAGE).get_page(page)
 
 
 def decorate(request, context):
@@ -382,7 +468,7 @@ def decorate(request, context):
         context["overview"] or (kind == "tv" and not request.GET.get("layout"))
     )
     picked = {book.pk for book in context.get("queue", [])}
-    visible = [entry.item_id for entry in page]
+    visible = [entry.item_id for entry in page if not isinstance(entry, Release)]
     if context["overview"]:
         visible.extend(book.item_id for book in context["queue"])
         if context["current_book"]:
@@ -394,6 +480,8 @@ def decorate(request, context):
         ).values_list("item_id", flat=True)
     )
     for entry in page:
+        if isinstance(entry, Release):
+            continue
         entry.label = context["choices"][entry.status]
         entry.release = context.get("dates", {}).get(entry.item_id)
         if kind == "book" and entry.pk in picked:

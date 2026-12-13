@@ -2012,6 +2012,35 @@ class Book(Media):
         return "1 day" if days == 1 else f"{days} days"
 
 
+class BookFollow(models.Model):
+    """A private Hardcover follow, separate from books in the user's library."""
+
+    class Kind(models.TextChoices):
+        """Catalog entities that can announce new books."""
+
+        AUTHOR = "author", "Author"
+        SERIES = "series", "Series"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=6, choices=Kind)
+    catalog_id = models.PositiveIntegerField()
+    name = models.TextField()
+    upcoming = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        """One subscription per user and catalog entity."""
+
+        constraints = [
+            UniqueConstraint(
+                fields=["user", "kind", "catalog_id"], name="unique_book_follow"
+            )
+        ]
+
+    def __str__(self):
+        """Identify this author or series."""
+        return self.name
+
+
 class ReadingPick(models.Model):
     """A handpicked backlog entry. Insertion order is the reading order."""
 

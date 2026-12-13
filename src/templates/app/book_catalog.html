@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load app_tags %}
+{% block title %}{{ profile.name }} · Books · Yamtrack{% endblock title %}
+{% block content %}
+  <div class="book-catalog">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+      <div class="flex items-center gap-4">
+        {% if profile.image.url %}
+          <img class="w-16 h-16 rounded-full object-cover shrink-0" width="64" height="64" src="{{ profile.image.url }}" alt="">
+        {% endif %}
+        <div>
+          <a class="text-sm font-semibold text-indigo-400 hover:underline"
+             href="{% url 'medialist' user.username 'book' %}?status=All">Books</a>
+          <span class="text-sm text-gray-400"> / {{ kind|title }}</span>
+          <h1 class="text-3xl font-bold">{{ profile.name }}</h1>
+        </div>
+      </div>
+      <form method="post" action="{% url 'book_follow' kind catalog_id %}?next={{ request.get_full_path|urlencode }}">
+        {% csrf_token %}
+        <button class="px-4 py-2 rounded-md font-semibold cursor-pointer {% if following %}bg-[#39404b] hover:bg-[#454d5a]{% else %}bg-indigo-600 hover:bg-indigo-700 text-white{% endif %}"
+                name="action" value="{% if following %}unfollow{% else %}follow{% endif %}">
+          {% if following %}Unfollow{% else %}Follow{% endif %} {{ kind }}
+        </button>
+      </form>
+    </div>
+    {% if profile.description %}
+      <div class="mb-4 text-gray-300" x-data="{ expanded: false, long: false }"
+           x-init="$nextTick(() => long = $refs.bio.scrollHeight > $refs.bio.clientHeight)">
+        <p x-ref="bio" :class="expanded ? '' : 'line-clamp-3'">{{ profile.description }}</p>
+        <button x-show="long" x-cloak class="text-indigo-400 text-sm cursor-pointer" @click="expanded = !expanded"
+                :aria-expanded="expanded" x-text="expanded ? 'Show less' : 'Read more'"></button>
+      </div>
+    {% endif %}
+    <div class="flex flex-wrap gap-2 items-center justify-between mb-6 text-sm text-gray-400">
+      <span>{% if following %}Following · {% else %}Follow to see new releases in {% endif %}<a class="font-semibold text-indigo-400 hover:underline" href="{% url 'medialist' user.username 'book' %}?view=Coming+soon">Coming soon</a></span>
+      {% if profile.slug %}<a href="https://hardcover.app/{% if kind == 'author' %}authors{% else %}series{% endif %}/{{ profile.slug|urlencode }}" class="hover:underline">Hardcover ↗</a>{% endif %}
+    </div>
+    <h2 class="text-xl font-bold mb-4">{% if kind == 'series' %}Reading order{% else %}Books by {{ profile.name }}{% endif %}</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {% for result in results %}
+        {% with book=result.item %}
+          <article class="flex items-start gap-4 border-t border-gray-700 pt-4">
+            <a href="{{ book|media_url }}" tabindex="-1" aria-hidden="true" class="shrink-0">
+              <img loading="lazy" src="{{ book.image }}" alt="" width="84" height="126" class="rounded-md object-cover">
+            </a>
+            <div class="min-w-0">
+              {% if book.position != None %}<small class="text-indigo-400 font-semibold">#{{ book.position|floatformat:"-2" }}</small>{% endif %}
+              <h3 class="text-lg font-bold"><a class="hover:underline" href="{{ book|media_url }}">{{ book.title }}</a></h3>
+              {% if kind == "author" %}
+                {% for series in book.series %}
+                  <a class="block text-sm text-indigo-400 hover:underline" href="{% url 'book_catalog' 'series' series.id %}">{{ series.name }}{% if series.position != None %} #{{ series.position|floatformat:"-2" }}{% endif %}</a>
+                {% endfor %}
+              {% else %}
+                {% for author in book.authors %}<a class="text-sm text-indigo-400 hover:underline" href="{% url 'book_catalog' 'author' author.id %}">{{ author.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+              {% endif %}
+              <div class="flex flex-wrap gap-2 text-sm text-gray-400 mt-2">
+                {% if book.release_date %}<span>{{ book.release_date|iso_date_format:user }}</span>{% endif %}
+                {% if book.pages %}<span>{{ book.pages }} pages</span>{% endif %}
+                {% if book.score %}<span>★ {{ book.score }}/10</span>{% endif %}
+              </div>
+              {% if result.media %}<p class="text-sm font-semibold mt-1">{{ result.label }}{% if result.media.score != None %} · You rated it {{ result.media.formatted_score }}/10{% endif %}</p>{% endif %}
+            </div>
+          </article>
+        {% endwith %}
+      {% empty %}
+        <p>No books on this page.</p>
+      {% endfor %}
+    </div>
+    {% if profile.has_next or profile.page > 1 %}
+      <nav class="flex gap-4 justify-center mt-8" aria-label="Catalog pages">
+        {% if profile.page > 1 %}<a class="text-indigo-400" href="?page={{ profile.page|add:'-1' }}">← Previous</a>{% endif %}
+        <span>Page {{ profile.page }}</span>
+        {% if profile.has_next %}<a class="text-indigo-400" href="?page={{ profile.page|add:'1' }}">Next →</a>{% endif %}
+      </nav>
+    {% endif %}
+  </div>
+{% endblock content %}

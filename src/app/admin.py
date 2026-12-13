@@ -75,6 +75,7 @@ SpecialModels = [
     "UserMessage",
     "SavedView",
     "ReadingPick",
+    "BookFollow",
 ]
 for model in app_models:
     if (
