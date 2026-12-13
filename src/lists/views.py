@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.html import format_html
 from django.views.decorators.http import require_GET, require_POST
 
 from app import config, helpers
@@ -460,16 +461,28 @@ def memberships(request, item_id):
             int(pk) for pk in changes if pk.isdecimal() and len(pk) <= MAX_ID_DIGITS
         ],
     ).distinct()
+    destination = None
     for group in editable:
         if str(group.pk) in selected:
             group.items.add(item)
+            destination = group.pk
         else:
             group.items.remove(item)
     name = request.POST.get("new_list", "").strip()
     if name:
         new = CustomList.objects.create(owner=request.user, name=name[:255])
         new.items.add(item)
-    messages.success(request, f"Updated lists for {item.title}.")
+        destination = new.pk
+    messages.success(
+        request,
+        format_html(
+            '<span data-saved-item="{}" data-saved-list="{}">'
+            "Updated lists for {}.</span>",
+            item.pk,
+            destination or "",
+            item.title,
+        ),
+    )
     return helpers.redirect_back(request)
 
 

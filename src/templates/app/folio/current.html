@@ -1,5 +1,5 @@
 {% load app_tags %}
-<div class="f-current">
+<div class="f-current" data-item="{{ entry.item_id }}">
   <img src="{{ entry.item.image|default:IMG_NONE }}" alt="">
   <div class="f-title">
     <a href="{{ entry.item|media_url }}">{{ entry.item.title }}</a>

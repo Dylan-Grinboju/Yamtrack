@@ -3,7 +3,10 @@
   const one = (selector, root = document) => root.querySelector(selector);
   const all = (selector, root = document) => root.querySelectorAll(selector);
 
+  const initialized = new WeakSet();
   function initRail(rail) {
+    if (initialized.has(rail)) return;
+    initialized.add(rail);
     const group = rail.parentElement;
     const update = () => {
       one('[data-slide="-1"]', group).hidden = rail.scrollLeft < 2;
@@ -40,6 +43,8 @@
   }
 
   function initPremieres(row) {
+    if (initialized.has(row)) return;
+    initialized.add(row);
     let start;
     let dragged = false;
     const measure = () => row.classList.toggle('can-drag', row.scrollWidth > row.clientWidth);
@@ -86,6 +91,7 @@
   function openDialog(dialog) {
     one('.f-dialog[open]')?.close();
     dialog.showModal();
+    window.folioMotion?.dialog(dialog);
   }
 
   function renderStars(panel, score) {
@@ -98,6 +104,7 @@
   function rating(button) {
     const panel = one('#folio-rating');
     const form = one('form', panel);
+    if (form.hasAttribute('aria-busy')) return;
     const input = form.elements.score;
     const state = button.dataset;
     one('[data-name]', panel).textContent = state.title;
@@ -110,11 +117,15 @@
     const save = async (value) => {
       if (form.hasAttribute('aria-busy')) return;
       form.setAttribute('aria-busy', 'true');
+      renderStars(panel, value);
+      // Start the write immediately, then let the last star land before closing.
+      const wave = window.folioMotion?.stars(panel, value);
       const body = new FormData(form);
       body.set('score', value);
       try {
         const response = await fetch(state.rate, { method: 'POST', body });
         if (!response.ok || !(await response.json()).success) throw new Error();
+        await wave;
         if (new URLSearchParams(location.search).get('unrated') ||
             one('[name="sort"][form="f-query"]')?.value === 'score') {
           location.reload();
@@ -127,16 +138,21 @@
         });
         panel.close();
       } catch {
+        renderStars(panel, state.score);
         one('[role=alert]', panel).textContent = 'Could not save your rating. Please retry.';
       } finally {
         form.removeAttribute('aria-busy');
       }
     };
     all('[data-star]', panel).forEach(star => {
-      star.onmouseenter = star.onfocus = () => renderStars(panel, star.dataset.star);
+      star.onmouseenter = star.onfocus = () => {
+        if (!form.hasAttribute('aria-busy')) renderStars(panel, star.dataset.star);
+      };
       star.onclick = () => save(star.dataset.star);
     });
-    one('.f-stars', panel).onmouseleave = () => renderStars(panel, state.score);
+    one('.f-stars', panel).onmouseleave = () => {
+      if (!form.hasAttribute('aria-busy')) renderStars(panel, state.score);
+    };
     one('[data-clear]', panel).onclick = () => save('');
     one('[data-exact]', panel).onclick = () => {
       one('.f-exact', panel).hidden = false;
@@ -213,7 +229,8 @@
     all('.f-posters', root).forEach(initPremieres);
   };
   init(document);
-  document.addEventListener('htmx:load', e => {
-    if (e.detail.elt === document.body) init(document);
+  document.addEventListener('htmx:historyRestore', () => init(document));
+  document.addEventListener('htmx:afterSwap', e => {
+    if (e.detail.target === document.body) init(document);
   });
 })();

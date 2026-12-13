@@ -36,6 +36,7 @@
 
     {% if home_layout == "folio" %}
       <link rel="stylesheet" href="{% static 'css/folio.css' %}{% get_static_file_mtime 'css/folio.css' %}">
+      <script defer src="{% static 'js/folioMotion.js' %}{% get_static_file_mtime 'js/folioMotion.js' %}"></script>
       <script defer src="{% static 'js/folio.js' %}{% get_static_file_mtime 'js/folio.js' %}"></script>
       <script defer src="{% static 'js/folioSearch.js' %}{% get_static_file_mtime 'js/folioSearch.js' %}"></script>
     {% endif %}

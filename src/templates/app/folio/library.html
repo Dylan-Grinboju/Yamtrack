@@ -12,7 +12,8 @@
         <button type="button" aria-label="Search {{ tab_label }}" data-local-search>{% include "app/icons/magnifying-glass.svg" %}</button>
         <input type="search" name="search" placeholder="Search {{ tab_label|lower }}" value="{{ request.GET.search }}" aria-label="Search this library">
       </label>
-      <div class="f-switch">
+      <div class="f-switch" hx-boost="true" hx-headers='{"X-Soft-Navigation":"true"}'
+           hx-swap="innerHTML show:none" hx-sync="closest .f-page:replace">
         <a href="{% querystring layout='grid' page=None %}" {% if grid %}aria-current="true"{% endif %} aria-label="Grid view">{% include "app/icons/four-square.svg" %}</a>
         <a href="{% querystring layout='table' page=None %}" {% if not grid %}aria-current="true"{% endif %} aria-label="List view">{% include "app/icons/list.svg" %}</a>
       </div>
@@ -21,7 +22,9 @@
   </form>
   <div class="f-track">
     <button data-slide="-1" aria-label="Previous states" hidden>{% include "app/icons/chevron-left.svg" %}</button>
-    <nav class="f-states" aria-label="Filter by status">
+    <nav class="f-states" aria-label="Filter by status" hx-boost="true"
+         hx-headers='{"X-Soft-Navigation":"true"}' hx-swap="innerHTML show:none"
+         hx-sync="closest .f-page:replace">
       <a href="{% querystring status='All' view=None page=None %}" {% if active == 'All' %}aria-current="page"{% endif %}>All <span>{{ total }}</span></a>
       {% for key, label, count in states %}
         <a href="{% if key == 'Next to read' or key == 'Caught up' or key == 'Coming soon' %}{% querystring view=key status='All' page=None %}{% else %}{% querystring status=key view=None page=None %}{% endif %}"
@@ -32,8 +35,10 @@
   </div>
   <div class="f-lists">
     {% if collection %}
-      <a class="f-link" href="{% querystring collection=None page=None view=None status='All' %}">← All</a>
-      <a class="f-list-name" href="{% url 'list_detail' collection.pk %}?type={{ media_type }}&amp;status=All">{{ collection.name }}</a>
+      <a class="f-link" hx-boost="true" hx-headers='{"X-Soft-Navigation":"true"}'
+         hx-swap="innerHTML show:none" hx-sync="closest .f-page:replace"
+         href="{% querystring collection=None page=None view=None status='All' %}">← All</a>
+      <a class="f-list-name" data-collection="{{ collection.pk }}" href="{% url 'list_detail' collection.pk %}?type={{ media_type }}&amp;status=All">{{ collection.name }}</a>
       <a class="f-link" href="{% url 'list_detail' collection.pk %}?type={{ media_type }}&amp;status=All">Manage list →</a>
     {% else %}
       <button type="button" class="f-link" data-open="folio-collections">{% include "app/icons/bookmark.svg" %}

@@ -1,0 +1,10 @@
+<div class="f-finished">
+  <strong>Finished {{ book.item.title }}</strong>
+  {% if following %}
+    <a href="{% url 'medialist' user.username 'book' %}?view=Next+to+read&amp;status=All">
+      <img src="{{ following.item.image|default:IMG_NONE }}" alt="" width="34" height="50">
+      <span>Next to read<br><b>{{ following.item.title }}</b></span>
+      {% include "app/icons/right-arrow.svg" %}
+    </a>
+  {% endif %}
+</div>

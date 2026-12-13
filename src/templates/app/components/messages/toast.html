@@ -6,7 +6,7 @@
            this.$el.classList.add('transition-all', 'duration-300', 'ease-out', 'transform', 'translate-y-[-1rem]');
 
            {% if message.tags not in 'warning,error' %}
-             setTimeout(() => this.$el.remove(), {% if 'data-undo' in message.message %}9000{% else %}5000{% endif %});
+             setTimeout(() => this.$el.remove(), {% if 'data-undo' in message.message or 'f-finished' in message.message %}9000{% else %}5000{% endif %});
            {% endif %}
          }
      }">
