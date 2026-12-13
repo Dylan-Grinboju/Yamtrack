@@ -7,6 +7,7 @@ from django.test import TestCase
 
 from app.models import MediaTypes, Sources
 from app.providers import (
+    hardcover,
     igdb,
     mal,
     services,
@@ -18,6 +19,34 @@ mock_path = Path(__file__).resolve().parent.parent / "mock_data"
 
 class ServicesTests(TestCase):
     """Test the services module functions."""
+
+    @patch("app.providers.services.time.sleep")
+    @patch("app.providers.services.hardcover_session.post")
+    def test_hardcover_short_limit_fails_fast(self, post, sleep):
+        """A short cooldown also protects the next page without a retry."""
+        key = services.rate_limit_key(Sources.HARDCOVER)
+        cache.delete(key)
+        self.addCleanup(cache.delete, key)
+        limited = requests.Response()
+        limited.status_code = 429
+        limited.headers["Retry-After"] = "2"
+        limited._content = b'{"error":"slow down"}'
+        post.return_value = limited
+        for _ in range(2):
+            with self.assertRaises(services.ProviderAPIError) as raised:
+                hardcover.catalog("author", 987654321)
+            self.assertEqual(raised.exception.status_code, 429)
+        sleep.assert_not_called()
+        post.assert_called_once()
+        self.assertEqual(post.call_args.kwargs["timeout"], (3, 8))
+
+    @patch("app.providers.services.hardcover_session.post")
+    def test_hardcover_search_timeout(self, post):
+        """An exhausted local quota produces a handled provider error."""
+        post.side_effect = requests.Timeout("quota exhausted")
+        with self.assertRaises(services.ProviderAPIError):
+            hardcover.search("timeout test", 1)
+        post.assert_called_once()
 
     @patch("app.providers.services.session.get")
     def test_api_request_get(self, mock_get):

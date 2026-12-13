@@ -100,9 +100,15 @@ session.mount(
     "https://openlibrary.org",
     LimiterAdapter(per_minute=20),
 )
-session.mount(
-    "https://api.hardcover.app/v1/graphql",
-    LimiterAdapter(per_minute=50),
+# Share the quota across web workers and Celery. A 429 is handled by the
+# cache below, so neither limiter should fill its bucket and stall the next page.
+hardcover_session = LimiterSession(
+    per_second=5,
+    per_minute=50,
+    bucket_class=RedisBucket,
+    bucket_kwargs={"redis": redis_db, "bucket_key": f"{bucket_key}_hardcover"},
+    max_delay=0.5,
+    limit_statuses=(),
 )
 session.mount(
     "https://boardgamegeek.com/xmlapi2",
@@ -188,21 +194,23 @@ def api_request(
         Parsed JSON dict or ElementTree for XML
     """
     raise_if_rate_limited(provider)
+    is_hardcover = provider == Sources.HARDCOVER
+    client = hardcover_session if is_hardcover else session
 
     try:
         request_kwargs = {
             "url": url,
             "headers": headers,
-            "timeout": settings.REQUEST_TIMEOUT,
+            "timeout": (3, 8) if is_hardcover else settings.REQUEST_TIMEOUT,
         }
 
         if method == "GET":
             request_kwargs["params"] = params
-            request_func = session.get
+            request_func = client.get
         elif method == "POST":
             request_kwargs["data"] = data
             request_kwargs["json"] = params
-            request_func = session.post
+            request_func = client.post
 
         response = request_func(**request_kwargs)
         response.raise_for_status()
@@ -217,8 +225,11 @@ def api_request(
 
         # handle rate limiting
         if status_code == requests.codes.too_many_requests:
-            seconds_to_wait = int(error_resp.headers.get("Retry-After", 5))
-            if seconds_to_wait > MAX_RATE_LIMIT_WAIT:
+            try:
+                seconds_to_wait = max(1, int(error_resp.headers.get("Retry-After", 5)))
+            except ValueError:
+                seconds_to_wait = 5
+            if is_hardcover or seconds_to_wait > MAX_RATE_LIMIT_WAIT:
                 logger.warning(
                     "Rate limited for %s seconds by %s, not waiting",
                     seconds_to_wait,

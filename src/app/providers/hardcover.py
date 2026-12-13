@@ -89,6 +89,8 @@ def search(query, page):
             )
         except requests.exceptions.HTTPError as error:
             response = handle_error(error)
+        except requests.RequestException as error:
+            raise services.ProviderAPIError(Sources.HARDCOVER, error) from error
 
         hits = response["data"]["search"]["results"]["hits"]
         results = [
