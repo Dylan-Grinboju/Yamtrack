@@ -314,6 +314,24 @@ def natural_day(datetime, user):
     return f"{formatted_date} {formatted_time}"
 
 
+@register.simple_tag
+def book_author_url(author, item=None):
+    """Link stored credits without fetching provider data while listing books."""
+    if isinstance(author, dict) and author.get("id"):
+        return reverse("book_catalog", args=["author", author["id"]])
+    name = author["name"] if isinstance(author, dict) else author
+    if item and item.source == Sources.HARDCOVER:
+        return reverse("book_author", args=[item.media_id], query={"name": name})
+    return reverse(
+        "search",
+        query={
+            "media_type": "book",
+            "source": Sources.OPENLIBRARY,
+            "q": f'author:"{name}"',
+        },
+    )
+
+
 @register.filter
 def media_url(media):
     """Return the media URL for both metadata and model object cases."""

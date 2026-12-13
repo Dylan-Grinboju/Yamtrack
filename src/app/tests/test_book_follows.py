@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from app import folio, tasks
+from app import folio, metadata, tasks
 from app.models import Book, BookFollow, Item, Sources, Status
 from app.providers import hardcover
 from app.tests import fakes
@@ -60,6 +60,36 @@ class BookFollowTests(TestCase):
         self.assertNotContains(page, "Translator")
         self.row.update(book_series=[], contributions=[])
         self.assertEqual(hardcover.book(2)["series"], [])
+
+    def test_library_author_links(self):
+        """Resolve imports by credit, then link directly after a metadata refresh."""
+        item = fakes.make_item(
+            "book",
+            "12127",
+            source=Sources.HARDCOVER,
+            people=[{"name": "Coauthor", "role": "author"}],
+        )
+        Book.objects.create(user=self.user, item=item, status=Status.PLANNING)
+        legacy = reverse("book_author", args=[12127], query={"name": "Coauthor"})
+        page = self.client.get(self.library)
+        self.assertContains(page, legacy)
+        self.api.assert_not_called()
+        self.api.return_value = {"data": {"books_by_pk": self.row}}
+        self.assertRedirects(
+            self.client.get(legacy), "/books/author/4", fetch_redirect_response=False
+        )
+        missing = reverse("book_author", args=[12127], query={"name": "Old & Name"})
+        self.assertRedirects(
+            self.client.get(missing),
+            "/search?media_type=book&source=hardcover&q=Old+%26+Name",
+            fetch_redirect_response=False,
+        )
+        metadata.apply(item, hardcover.book(item.media_id))
+        self.assertEqual([person["id"] for person in item.people], [3, 4])
+        for layout in ("table", "grid"):
+            page = self.client.get(self.library, {"layout": layout})
+            self.assertContains(page, self.author)
+            self.assertNotContains(page, legacy)
 
     def test_specific_book(self):
         """Planning alone is sufficient, even before a page count is announced."""

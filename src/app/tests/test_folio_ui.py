@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from playwright.sync_api import expect, sync_playwright
 
-from app.models import Book, Item, ReadingPick, Status
+from app.models import Book, Item, ReadingPick, Sources, Status
 from app.tests import fakes
 from events.models import Event
 from lists.models import CustomList
@@ -225,6 +225,36 @@ class FolioBrowserTests(StaticLiveServerTestCase):
         page.reload()
         self.assertEqual(page.evaluate("motion.length"), 0)
         expect(path).to_have_css("opacity", "0")
+        self.assertEqual(self.errors, [])
+
+    @patch("app.providers.hardcover._graphql")
+    def test_more_books_author(self, graphql):
+        """Open the matching catalog straight from a name-only imported book."""
+        item = self.book.item
+        item.source = Sources.HARDCOVER
+        item.people = [{"name": "Frank Herbert", "role": "author"}]
+        item.save(update_fields=["source", "people"])
+        author = {"name": "Frank Herbert", "id": 91}
+        graphql.side_effect = [
+            {
+                "books_by_pk": {
+                    "id": 1,
+                    "title": "Dune",
+                    "slug": "dune",
+                    "contributions": [{"author": author}],
+                }
+            },
+            {"profile": author, "books": []},
+        ]
+        page = self.open_page()
+        page.goto(f"{self.live_server_url}/reader/book")
+        row = page.locator(".f-books section").filter(has_text="More books")
+        expect(row.get_by_role("link", name="Dune")).to_have_attribute(
+            "href", "/details/hardcover/book/1/dune"
+        )
+        row.get_by_role("link", name="Frank Herbert").click()
+        expect(page).to_have_url(f"{self.live_server_url}/books/author/91")
+        expect(page.get_by_role("button", name="Follow author")).to_be_visible()
         self.assertEqual(self.errors, [])
 
     @patch("app.providers.hardcover._graphql")

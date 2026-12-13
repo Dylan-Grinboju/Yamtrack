@@ -380,6 +380,21 @@ def media_search(request):
 
 
 @require_GET
+def book_author(request, media_id):
+    """Resolve a name-only library credit against the original Hardcover book."""
+    name = request.GET.get("name", "").strip()
+    if not name:
+        raise Http404
+    for author in hardcover.book(media_id)["authors"]:
+        if author["name"].strip().casefold() == name.casefold():
+            return redirect("book_catalog", kind="author", catalog_id=author["id"])
+
+    # Credits may have changed since the book was imported.
+    query = {"media_type": "book", "source": Sources.HARDCOVER, "q": name}
+    return redirect(reverse("search", query=query))
+
+
+@require_GET
 def book_catalog(request, kind, catalog_id):
     """Show a Hardcover bibliography with this reader's tracking information."""
     if kind not in BookFollow.Kind.values:

@@ -8,7 +8,9 @@
 {% elif entry.item.people or entry.item.studios or entry.item.release_date or entry.time_left or entry.repeats > 1 %}
   <small>
     {% if entry.item.media_type == 'book' and entry.item.people %}
-      {{ entry.item.people.0.name|default:entry.item.people.0 }}
+      {% with author=entry.item.people.0 %}
+        <a class="f-author" href="{% book_author_url author entry.item %}">{{ author.name|default:author }}</a>
+      {% endwith %}
     {% elif entry.item.studios %}
       {{ entry.item.studios.0 }}
     {% elif entry.item.release_date %}

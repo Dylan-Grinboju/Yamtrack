@@ -1,8 +1,9 @@
+{% load app_tags %}
 {% if book.authors or book.series %}
   <div class="book-byline mb-4 text-center md:text-start text-gray-400">
     {% if book.authors %}
       <span>by {% for author in book.authors %}<a class="font-semibold text-indigo-400 hover:underline"
-           href="{% if author.id %}{% url 'book_catalog' 'author' author.id %}{% else %}{% url 'search' %}?media_type=book&amp;source=openlibrary&amp;q=author%3A%22{{ author.name|urlencode }}%22{% endif %}">{{ author.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+           href="{% book_author_url author %}">{{ author.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
     {% endif %}
     {% for series in book.series %}
       {% if book.authors or not forloop.first %} · {% endif %}

@@ -30,6 +30,7 @@ urlpatterns = [
     path("<str:username>/<media_type:media_type>", views.media_list, name="medialist"),
     path("search", views.media_search, name="search"),
     path("search/suggestions", views_folio.suggestions, name="search_suggestions"),
+    path("books/<int:media_id>/author", views.book_author, name="book_author"),
     path("books/<str:kind>/<int:catalog_id>", views.book_catalog, name="book_catalog"),
     path(
         "books/<str:kind>/<int:catalog_id>/follow",

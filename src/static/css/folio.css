@@ -262,6 +262,7 @@ html:has(.finder[open]) { overflow: hidden; }
 .f-title { min-width:0; flex:1; overflow-wrap:anywhere; }
 .f-title a,.f-title strong { font-weight:800; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .f-title small { display:block; margin-top:4px; font-size:13.5px; }
+.f-title small .f-author { display:inline; font:inherit; color:var(--accent); }
 .f-title b { margin-right: 7px; white-space: nowrap; }
 .f-dates time { display:inline-block; }
 .book-byline a, .book-catalog a.text-indigo-400 { color:var(--accent); font-weight:740; }

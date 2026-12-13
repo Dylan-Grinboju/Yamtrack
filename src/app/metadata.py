@@ -122,6 +122,17 @@ def _names(value):
     return names[:MAX_NAMES]
 
 
+def _detail_people(metadata, details):
+    """Prefer identified Hardcover authors over duplicate name-only credits."""
+    if metadata.get("source") == Sources.HARDCOVER:
+        for author in (metadata.get("authors") or [])[:MAX_NAMES]:
+            yield author["name"], "author", author["id"]
+
+    for key, role in PEOPLE_KEYS.items():
+        for name in _names(details.get(key)):
+            yield name, role, None
+
+
 def _people(metadata, details):
     """Return the people worth remembering for an item."""
     people = []
@@ -146,9 +157,8 @@ def _people(metadata, details):
         elif "Creator" in jobs:
             add(member.get("name"), "creator", member.get("id"))
 
-    for key, role in PEOPLE_KEYS.items():
-        for name in _names(details.get(key)):
-            add(name, role)
+    for name, role, person_id in _detail_people(metadata, details):
+        add(name, role, person_id)
 
     return people
 
