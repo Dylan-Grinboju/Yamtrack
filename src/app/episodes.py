@@ -183,11 +183,11 @@ def watch_previous(season, episode_number, season_metadata):
     return watch_many(season, numbers, dates)
 
 
-def skip_many(season, episode_numbers, *, review=""):
+def skip_many(season, episode_numbers, *, notes=""):
     """Mark episodes without any entry as skipped. Return the created rows."""
     created = []
     for episode_number in sorted(episode_numbers):
-        episode = season.skip(episode_number, review=review)
+        episode = season.skip(episode_number, notes=notes)
         if episode is not None:
             created.append(episode)
     return created

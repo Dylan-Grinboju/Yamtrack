@@ -33,7 +33,7 @@ class ItemAdmin(admin.ModelAdmin):
 class EpisodeAdmin(admin.ModelAdmin):
     """Custom admin for Episode model with search and filter options."""
 
-    search_fields = ["item__title", "related_season__item__title", "review"]
+    search_fields = ["item__title", "related_season__item__title", "notes"]
     list_display = ["__str__", "end_date"]
 
 
@@ -58,7 +58,7 @@ class SavedViewAdmin(admin.ModelAdmin):
 class MediaAdmin(admin.ModelAdmin):
     """Custom admin for regular media model with search and filter options."""
 
-    search_fields = ["item__title", "user__username", "review", "notes"]
+    search_fields = ["item__title", "user__username", "notes"]
     list_display = ["__str__", "status", "score", "user"]
     list_filter = ["status"]
 

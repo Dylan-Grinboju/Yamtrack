@@ -305,3 +305,10 @@ def encrypt(value):
 def decrypt(token):
     """Decrypt value that was encrypted with `encrypt`."""
     return fernet().decrypt(token.encode()).decode()
+
+
+def merge_notes(notes, review):
+    """Keep text from older backups and services with separate review fields."""
+    if not review or review == notes:
+        return notes or ""
+    return f"{notes}\n\n{review}" if notes else review

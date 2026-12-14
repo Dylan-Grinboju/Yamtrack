@@ -48,22 +48,24 @@ class ImportYamtrack(TestCase):
             24,
         )
 
-    def test_reviews_round_trip(self):
-        """Old CSVs default to blank. New exports preserve multiline reviews."""
+    def test_legacy_reviews_round_trip(self):
+        """Restore a legacy review column alongside notes."""
         movie = Movie.objects.get(user=self.user)
-        self.assertEqual(movie.review, "")
         review = 'Good, "really good".\nSecond line.'
-        Movie.objects.filter(pk=movie.pk).update(review=review, notes="Private")
-        Episode.objects.filter(related_season__user=self.user).update(review=review)
-        backup = BytesIO("".join(generate_rows(self.user)).encode())
+        Movie.objects.filter(pk=movie.pk).update(notes="Private")
+        Episode.objects.filter(related_season__user=self.user).update(notes=review)
+        rows = list(generate_rows(self.user))
+        rows[0] = rows[0].rstrip() + ",review\n"
+        for index, row in enumerate(rows[1:], 1):
+            rows[index] = row.rstrip() + ",Legacy\n"
+        backup = BytesIO("".join(rows).encode())
         other = get_user_model().objects.create_user(username="restore")
         _, warnings = yamtrack.importer(backup, other, "new")
         self.assertEqual(warnings, "")
         restored = Movie.objects.get(user=other)
-        self.assertEqual(restored.review, review)
-        self.assertEqual(restored.notes, "Private")
+        self.assertEqual(restored.notes, "Private\n\nLegacy")
         episodes = Episode.objects.filter(related_season__user=other)
-        self.assertEqual(episodes.filter(review=review).count(), 24)
+        self.assertEqual(episodes.filter(notes=review + "\n\nLegacy").count(), 24)
 
     def test_historical_records(self):
         """Test historical records creation during import."""

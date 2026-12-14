@@ -264,8 +264,7 @@ class GoodReadsImporter:
             progress=book_progress,
             status=book_status,
             end_date=date_rated,
-            review=row.get("My Review") or "",
-            notes=row["Private Notes"],
+            notes=helpers.merge_notes(row["Private Notes"], row.get("My Review")),
         )
         instance._history_date = most_recent_date or timezone.now()
 

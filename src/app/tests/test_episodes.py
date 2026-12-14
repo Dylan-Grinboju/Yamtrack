@@ -343,59 +343,59 @@ class EpisodeActionsTests(TestCase):
 
         self.assertEqual(self.numbers(), [3])
 
-    def test_review_belongs_to_one_watch(self):
-        """Writing and clearing a review must not log another watch."""
+    def test_notes_belongs_to_one_watch(self):
+        """Writing and clearing notes must not log another watch."""
         self.client.post(
             reverse("episode_save"),
-            {**self.post_data, "episode_number": 2, "review": "First watch"},
+            {**self.post_data, "episode_number": 2, "notes": "First watch"},
         )
         first = Episode.objects.get()
-        self.assertEqual(first.review, "First watch")
+        self.assertEqual(first.notes, "First watch")
         repeat = self.season.watch(2, timezone.now())
         self.season.watch(5, timezone.now())
-        url = reverse("episode_review", args=[first.pk])
-        for review in ("I changed my mind.", ""):
-            self.client.post(url, {"review": review})
+        url = reverse("episode_notes", args=[first.pk])
+        for notes in ("I changed my mind.", ""):
+            self.client.post(url, {"notes": notes})
             first.refresh_from_db()
             self.season.refresh_from_db()
-            self.assertEqual(first.review, review)
+            self.assertEqual(first.notes, notes)
             self.assertIsNone(first.end_date)
             self.assertEqual(self.season.status, Status.COMPLETED)
             self.assertEqual(self.season.episodes.count(), 3)
             repeat.refresh_from_db()
-            self.assertEqual(repeat.review, "")
+            self.assertEqual(repeat.notes, "")
 
-    def test_review_survives_skip_then_watch(self):
-        """The single-episode dialog can record a review with either action."""
+    def test_notes_survives_skip_then_watch(self):
+        """The single-episode dialog can record notes with either action."""
         self.client.post(
             reverse("episodes_bulk"),
             {
                 **self.post_data,
                 "action": "skip",
                 "episode_numbers": "2",
-                "review": "OK",
+                "notes": "OK",
             },
         )
-        self.assertEqual(Episode.objects.get(skipped=True).review, "OK")
-        self.assertEqual(self.season.watch(2, None).review, "OK")
+        self.assertEqual(Episode.objects.get(skipped=True).notes, "OK")
+        self.assertEqual(self.season.watch(2, None).notes, "OK")
 
-    def test_review_ownership(self):
-        """Only the owner can change an episode review."""
-        entry = self.season.watch(1, None, review="Mine")
+    def test_notes_ownership(self):
+        """Only the owner can change episode notes."""
+        entry = self.season.watch(1, None, notes="Mine")
         other = get_user_model().objects.create_user(**OTHER_CREDENTIALS)
         self.client.force_login(other)
         response = self.client.post(
-            reverse("episode_review", args=[entry.pk]),
-            {"review": "Changed"},
+            reverse("episode_notes", args=[entry.pk]),
+            {"notes": "Changed"},
         )
         self.assertEqual(response.status_code, 404)
         entry.refresh_from_db()
-        self.assertEqual(entry.review, "Mine")
+        self.assertEqual(entry.notes, "Mine")
 
     def test_season_page_shows_episode_tools(self):
         """The season page offers the bulk editor, ratings and skipped state."""
         episodes.skip_many(self.season, [1])
-        self.season.watch(2, timezone.now(), review="My episode review")
+        self.season.watch(2, timezone.now(), notes="My episode notes")
         url = reverse(
             "season_details",
             kwargs={
@@ -411,7 +411,7 @@ class EpisodeActionsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Bulk edit")
         self.assertContains(response, "Rate this episode")
-        self.assertContains(response, "My episode review")
+        self.assertContains(response, "My episode notes")
         self.assertContains(response, "Skipped")
 
     def test_history_says_skipped(self):

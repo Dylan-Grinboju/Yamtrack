@@ -58,7 +58,7 @@ class ImportGoodreads(TestCase):
 
 
 class GoodreadsReviewTests(TestCase):
-    """Preserve the user's own review independently from private notes."""
+    """Preserve the user's own review alongside private notes."""
 
     @patch("integrations.imports.goodreads.GoodReadsImporter._search_book")
     def test_review_and_notes(self, search):
@@ -71,8 +71,7 @@ class GoodreadsReviewTests(TestCase):
         )
         goodreads.importer(file, user, "new")
         book = Book.objects.get(user=user)
-        self.assertEqual(book.review, "Great,\nreally great")
-        self.assertEqual(book.notes, "Reminder")
+        self.assertEqual(book.notes, "Reminder\n\nGreat,\nreally great")
 
 
 class ParseRating(TestCase):

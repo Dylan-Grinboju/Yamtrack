@@ -150,6 +150,7 @@ class YamtrackImporter:
         if media_type != MediaTypes.EPISODE.value:  # episode has no user field
             instance.user = self.user
 
+        row["notes"] = helpers.merge_notes(row.get("notes"), row.get("review"))
         row["item"] = item
         form = app.forms.get_form_class(media_type)(
             row,

@@ -46,15 +46,15 @@ def _get_season(request):
 
 
 @require_POST
-def episode_review(request, instance_id):
+def episode_notes(request, instance_id):
     """Edit one watch without adding another or changing its date."""
     episode = helpers.get_owned_media_or_404(request, "episode", instance_id)
-    if "review" not in request.POST:
-        return HttpResponseBadRequest("Missing review")
-    review = request.POST["review"].strip()
-    if episode.review != review:
-        episode.review = review
-        episode.save(update_fields={"review"})
+    if "notes" not in request.POST:
+        return HttpResponseBadRequest("Missing notes")
+    notes = request.POST["notes"].strip()
+    if episode.notes != notes:
+        episode.notes = notes
+        episode.save(update_fields={"notes"})
     return helpers.redirect_back(request)
 
 
@@ -112,9 +112,9 @@ def episodes_bulk(request):
     )
 
     if action == "skip":
-        # The single-episode tracking dialog also submits its review on Skip.
-        review = request.POST.get("review", "").strip() if len(numbers) == 1 else ""
-        created = episodes.skip_many(season, numbers, review=review)
+        # The single-episode tracking dialog also submits its notes on Skip.
+        notes = request.POST.get("notes", "").strip() if len(numbers) == 1 else ""
+        created = episodes.skip_many(season, numbers, notes=notes)
         undo_message(request, f"Skipped {count_episodes(len(created))}", created)
     else:
         season_metadata = episodes.get_season_metadata(season)

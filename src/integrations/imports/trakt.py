@@ -652,11 +652,10 @@ class TraktImporter:
 
         for entry in full_comments:
             try:
-                field = "review" if entry["comment"].get("review") else "notes"
                 self._process_generic_entry(
                     entry,
                     "comment",
-                    {field: entry["comment"]["comment"]},
+                    {"notes": entry["comment"]["comment"]},
                 )
             except Exception as e:
                 msg = f"Error processing comment entry: {entry}"
@@ -814,7 +813,10 @@ class TraktImporter:
         """Update the instance with new attributes."""
         for media_obj in self.media_instances[media_type][key]:
             for attr, value in defaults.items():
-                setattr(media_obj, attr, value)
+                if attr == "notes":
+                    media_obj.notes = helpers.merge_notes(media_obj.notes, value)
+                else:
+                    setattr(media_obj, attr, value)
 
 
 class TraktExportImporter(TraktImporter):

@@ -15,7 +15,7 @@
                 @click="trackOpen = false">{% include "app/icons/x.svg" with classes="w-5 h-5" %}</button>
       </div>
 
-      {# Episode preview data #}
+      {# Episode pnotes data #}
       <div class="bg-[#343a40] rounded-lg p-4 mb-6">
         <div class="flex items-start gap-4">
           <img alt="{{ episode.title }}"
@@ -69,17 +69,17 @@
                 </div>
                 <details class="mt-1 text-sm text-gray-300">
                   <summary class="cursor-pointer text-indigo-400">
-                    {% if entry.review %}Edit review{% else %}Add review{% endif %}
+                    {% if entry.notes %}Edit notes{% else %}Add notes{% endif %}
                   </summary>
-                  <form hx-post="{% url 'episode_review' entry.id %}?next={{ request.path }}"
+                  <form hx-post="{% url 'episode_notes' entry.id %}?next={{ request.path }}"
                         hx-swap="none">
                     {% csrf_token %}
                     <textarea class="mt-2 w-full p-2 rounded-md bg-[#2a2f35] border border-gray-600 text-white"
                               rows="4"
-                              aria-label="Review for this watch"
-                              name="review">{{ entry.review }}</textarea>
+                              aria-label="Notes for this watch"
+                              name="notes">{{ entry.notes }}</textarea>
                     <button type="submit"
-                            class="mt-2 px-3 py-1 rounded-md text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer">Save review</button>
+                            class="mt-2 px-3 py-1 rounded-md text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer">Save notes</button>
                   </form>
                 </details>
               </div>
@@ -127,11 +127,11 @@
         </div>
 
         <label class="block mt-4 text-sm font-medium text-gray-300">
-          Review
+          Notes
           <textarea class="mt-2 w-full p-2 bg-[#343a40] rounded-md text-white border border-gray-600"
                     rows="3"
-                    name="review"
-                    placeholder="Write your review..."></textarea>
+                    name="notes"
+                    placeholder="Add any notes or comments..."></textarea>
         </label>
 
         {# Catch up on the episodes before this one #}

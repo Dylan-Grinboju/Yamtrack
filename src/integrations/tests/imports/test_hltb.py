@@ -19,10 +19,10 @@ app_mock_path = (
 
 
 class GameReviewTests(TestCase):
-    """Map HLTB review text independently of game notes and rating."""
+    """Include HLTB reviews in game notes."""
 
     def test_game_review(self):
-        """Keep general notes separate from the review."""
+        """Label both parts of the notes."""
         with (mock_path / "import_hltb_game.csv").open(encoding="utf-8") as file:
             row = next(DictReader(file))
         row["Review Notes"] = "Great sound design."
@@ -30,8 +30,9 @@ class GameReviewTests(TestCase):
         user = get_user_model().objects.create_user("player")
         importer = hltb.HowLongToBeatImporter(None, user, "new")
         game = importer._create_media_instance(None, row)
-        self.assertEqual(game.review, "Great sound design.")
-        self.assertEqual(game.notes, "General: Try hard mode")
+        self.assertEqual(
+            game.notes, "General: Try hard mode\nReview: Great sound design.",
+        )
         self.assertEqual(game.score, 7)
 
 

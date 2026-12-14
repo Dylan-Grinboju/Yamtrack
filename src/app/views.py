@@ -929,7 +929,7 @@ def episode_save(request):
         related_season.watch(
             episode_number,
             form.cleaned_data["end_date"],
-            review=form.cleaned_data["review"],
+            notes=form.cleaned_data["notes"],
         ),
     )
 

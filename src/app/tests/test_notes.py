@@ -9,31 +9,19 @@ from app.tests import fakes
 from users.models import User
 
 
-class ReviewTests(TestCase):
-    """Keep personal reviews separate from notes and provider metadata."""
+class NotesTests(TestCase):
+    """Tracking forms have one free-text field."""
 
-    def test_all_tracking_forms_accept_reviews(self):
-        """All media types, including manual episodes, accept multiline text."""
+    def test_tracking_forms(self):
+        """All media types use notes."""
         for kind in MediaTypes.values:
             with self.subTest(kind=kind):
-                form = get_form_class(kind)(
-                    {
-                        "media_type": kind,
-                        "source": "manual",
-                        "media_id": "1",
-                        "status": Status.PLANNING,
-                        "progress": "0",
-                        "review": "First line\nSecond line",
-                        "notes": "Private reminder",
-                    },
-                )
-                self.assertTrue(form.is_valid(), form.errors)
-                self.assertEqual(form.instance.review, "First line\nSecond line")
-                if kind != MediaTypes.EPISODE:
-                    self.assertEqual(form.instance.notes, "Private reminder")
+                fields = get_form_class(kind).base_fields
+                self.assertIn("notes", fields)
+                self.assertNotIn("review", fields)
 
-    def test_edit_review(self):
-        """Render a review safely, edit it, then remove it independently."""
+    def test_edit_notes(self):
+        """Render notes safely, edit them, then remove them."""
         user = User.objects.create_user("reader")
         self.client.force_login(user)
         self.enterContext(patch.object(Item, "fetch_releases"))
@@ -48,9 +36,9 @@ class ReviewTests(TestCase):
         details = reverse("media_details", args=[*args, "book"])
         modal = reverse("track_modal", args=args)
         response = self.client.get(modal, {"return_url": details})
-        self.assertContains(response, 'name="review"', count=1)
+        self.assertNotContains(response, 'name="review"')
         self.assertContains(response, 'name="notes"', count=1)
-        for review in ("<b>Great</b>\nEnding", ""):
+        for notes in ("<b>Great</b>\nEnding", ""):
             self.client.post(
                 reverse("media_save"),
                 {
@@ -60,16 +48,14 @@ class ReviewTests(TestCase):
                     "media_id": item.media_id,
                     "status": book.status,
                     "progress": "0",
-                    "review": review,
-                    "notes": book.notes,
+                    "notes": notes,
                 },
             )
             book.refresh_from_db()
-            self.assertEqual(book.review, review)
-            self.assertEqual(book.notes, "My notes")
-            self.assertEqual(book.history.first().review, review)
+            self.assertEqual(book.notes, notes)
+            self.assertEqual(book.history.first().notes, notes)
             response = self.client.get(details)
-            if review:
+            if notes:
                 self.assertContains(response, "&lt;b&gt;Great&lt;/b&gt;<br>Ending")
             else:
-                self.assertNotContains(response, "Your review")
+                self.assertNotContains(response, "Ending")

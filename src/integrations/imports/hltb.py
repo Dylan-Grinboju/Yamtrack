@@ -203,6 +203,7 @@ class HowLongToBeatImporter:
         """Format all notes with prefixes."""
         notes_mapping = {
             "General": row["General Notes"],
+            "Review": row.get("Review Notes") or "",
             "Main Story": row["Main Story Notes"],
             "Main + Extras": row["Main + Extras Notes"],
             "Completionist": row["Completionist Notes"],
@@ -274,7 +275,6 @@ class HowLongToBeatImporter:
             status=self._determine_status(row),
             start_date=self._parse_hltb_date(row["Start Date"]),
             end_date=self._parse_hltb_date(row["Completion Date"]),
-            review=row.get("Review Notes") or "",
             notes=self._format_notes(row),
         )
         instance._history_date = updated_at

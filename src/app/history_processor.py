@@ -512,8 +512,8 @@ def format_description(field_name, old_value, new_value, media_type=None, user=N
                 return f"{field_display} on {new_value}"
             return f"{field_display} without date"
 
-        if field_name in {"notes", "review"}:
-            return f"Added {field_name}"
+        if field_name == "notes":
+            return "Added notes"
 
         return f"Set {field_name.replace('_', ' ').lower()} to {new_value}"
 
@@ -576,12 +576,12 @@ def format_description(field_name, old_value, new_value, media_type=None, user=N
             return f"{field_display}ed on {new_value}"
         return f"{field_display} date changed to {new_value}"
 
-    if field_name in {"notes", "review"}:
+    if field_name == "notes":
         if not old_value:
-            return f"Added {field_name}"
+            return "Added notes"
         if not new_value:
-            return f"Removed {field_name}"
-        return f"Updated {field_name}"
+            return "Removed notes"
+        return "Updated notes"
 
     field_label = field_name.replace("_", " ").lower()
     return f"Updated {field_label} from {old_value} to {new_value}"

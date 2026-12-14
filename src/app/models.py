@@ -873,7 +873,6 @@ class Media(models.Model):
     )
     start_date = models.DateTimeField(null=True, blank=True)
     end_date = models.DateTimeField(null=True, blank=True)
-    review = models.TextField(blank=True, default="")
     notes = models.TextField(blank=True, default="")
 
     class Meta:
@@ -1657,7 +1656,7 @@ class Season(Media):
         else:
             logger.info("No more episodes to watch.")
 
-    def watch(self, episode_number, end_date, *, review=""):
+    def watch(self, episode_number, end_date, *, notes=""):
         """Create or add a repeat to an episode of the season."""
         item = self.get_episode_item(episode_number)
 
@@ -1671,7 +1670,7 @@ class Season(Media):
             item=item,
             end_date=end_date,
             score=marker.score if marker else None,
-            review=review or (marker.review if marker else ""),
+            notes=notes or (marker.notes if marker else ""),
         )
         logger.info(
             "%s created successfully.",
@@ -1679,7 +1678,7 @@ class Season(Media):
         )
         return episode
 
-    def skip(self, episode_number, *, review=""):
+    def skip(self, episode_number, *, notes=""):
         """Mark an episode as skipped, unless it was already watched."""
         item = self.get_episode_item(episode_number)
 
@@ -1690,7 +1689,7 @@ class Season(Media):
             related_season=self,
             item=item,
             end_date=None,
-            review=review,
+            notes=notes,
             skipped=True,
         )
         logger.info("%s marked as skipped.", episode)
@@ -1891,7 +1890,7 @@ class Episode(models.Model):
             MaxValueValidator(10),
         ],
     )
-    review = models.TextField(blank=True, default="")
+    notes = models.TextField(blank=True, default="")
     # A skipped episode counts towards progress and completion, but not
     # towards watch time, activity or the number of times it was watched.
     skipped = models.BooleanField(default=False)
@@ -1914,8 +1913,8 @@ class Episode(models.Model):
         """Save the episode instance."""
         super().save(*args, **kwargs)
 
-        # Editing a review should never change watch progress.
-        if kwargs.get("update_fields") == {"review"}:
+        # Editing notes should never change watch progress.
+        if kwargs.get("update_fields") == {"notes"}:
             return
 
         season_number = self.item.season_number

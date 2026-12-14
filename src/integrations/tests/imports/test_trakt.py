@@ -218,8 +218,7 @@ class ImportTrakt(TestCase):
 
         self.assertEqual(len(trakt_importer.bulk_media[MediaTypes.MOVIE.value]), 1)
         movie_obj = trakt_importer.bulk_media[MediaTypes.MOVIE.value][0]
-        self.assertEqual(movie_obj.notes, "Great movie!")
-        self.assertEqual(movie_obj.review, "A careful review.")
+        self.assertEqual(movie_obj.notes, "Great movie!\n\nA careful review.")
 
     @patch("integrations.imports.trakt.TraktImporter._get_paginated_data")
     @patch("integrations.imports.trakt.TraktImporter._make_api_request")

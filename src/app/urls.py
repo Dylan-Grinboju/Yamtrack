@@ -159,9 +159,9 @@ urlpatterns = [
         name="saved_view_delete",
     ),
     path(
-        "episode_review/<int:instance_id>",
-        views_episodes.episode_review,
-        name="episode_review",
+        "episode_notes/<int:instance_id>",
+        views_episodes.episode_notes,
+        name="episode_notes",
     ),
     path("episode_score", views_episodes.episode_score, name="episode_score"),
     path("episodes_bulk", views_episodes.episodes_bulk, name="episodes_bulk"),
